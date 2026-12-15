@@ -22,7 +22,7 @@ import org.json.JSONObject;
 import org.json.JSONTokener;
 
 final class Source {
-    static final String AGENT="RedditRevival/0.1.10 (PROJECT Legacy reader)";
+    static final String AGENT="RedditRevival/0.1.11 (PROJECT Legacy reader)";
     static final class Failure extends IOException {
         private static final long serialVersionUID=1;
         final int status;
@@ -65,6 +65,7 @@ final class Source {
     // The old Volley client gives up long before a slow DNS lookup can finish.
     // Each URL has at most one worker. Network I/O never holds the cache lock.
     private String load(final String url,final String key,final String persist,boolean warm)throws Exception{
+        boolean openThread=!warm&&(url.startsWith(ARCHIVE+"comments/")||url.startsWith("https://api.redlisten.com/comments/"));
         FutureTask<String> task;
         synchronized(this){
             long now=System.currentTimeMillis();
@@ -75,7 +76,7 @@ final class Source {
             if(retry!=null&&Math.abs(retry.longValue())>now)throw new Failure(retry.longValue()<0?202:503);
             task=inFlight.get(url);
             if(task==null){
-                if(inFlight.size()>=2)throw new Pending();
+                if(inFlight.size()>=(openThread?3:2))throw new Pending();
                 final int gen=generation;
                 task=new FutureTask<String>(new Callable<String>(){
                     public String call()throws Exception{
@@ -110,7 +111,7 @@ final class Source {
         try{
             // Keep a little more time for an explicit search. Never hold up the feed.
             int budget=url.startsWith("https://redlisten.com/reddit/")||url.contains("/search?")?1500:MAX_WAIT_MS;
-            return task.get(budget,TimeUnit.MILLISECONDS);
+            return task.get(openThread?10000:budget,TimeUnit.MILLISECONDS);
         }
         catch(TimeoutException stillRunning){throw new Pending();}
         catch(InterruptedException stopped){Thread.currentThread().interrupt();throw new Pending();}

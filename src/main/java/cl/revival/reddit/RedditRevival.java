@@ -53,7 +53,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 "/user/{user}/{tab}","/user/{user}/submitted/{sort}"})get(r,h,path);
             r.post(h,CONFIG,this);r.post(h,CONFIG+"/",this);
         }
-        ctx.log().info("Reddit Revival 0.1.10 · lector invitado");
+        ctx.log().info("Reddit Revival 0.1.11 · lector invitado");
     }
     private void get(Router r,String h,String path){
         r.get(h,path,this);
@@ -263,11 +263,27 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             if(!expanded){
                 JSONObject post;
                 synchronized(this){post=posts.get(id);}
+                if(post==null&&context().settings().getBoolean("archiveDetails")){
+                    JSONArray matches=source.archivedPosts(id);
+                    for(int i=0;i<matches.length();i++){
+                        JSONObject raw=matches.optJSONObject(i);
+                        if(raw==null||!id.equals(raw.optString("id"))||raw.isNull("title")||
+                           !raw.isNull("removed_by_category")||raw.optBoolean("over_18")||raw.optBoolean("quarantine"))continue;
+                        Models.def(raw,"name","t3_"+id);Models.fill(raw);Models.enrich(raw,raw);
+                        post=Models.row("t3",raw);remember(post,null);break;
+                    }
+                }
                 if(post!=null&&context().settings().getBoolean("archiveDetails")){
                     try{
                         JSONArray rich=Models.archiveThread(post,source.archivedComments(id,false));
                         if(rich.getJSONObject(1).getJSONObject("data").getJSONArray("children").length()>0)return rich;
-                    }catch(Exception unavailable){context().log().info("Comentarios de archivo pendientes o sin datos");}
+                    }catch(Exception unavailable){
+                        synchronized(this){if(replies.containsKey(id))return cachedThread(id);}
+                        String notice=unavailable instanceof Source.Pending?
+                            "Los comentarios siguen descargándose. Vuelve a abrir el hilo en unos segundos.":
+                            "No se pudieron descargar los comentarios. Vuelve a abrir el hilo para reintentar.";
+                        return Models.thread(post,new JSONObject().put("author","RedditRevival").put("text",notice));
+                    }
                 }
                 return cachedThread(id);
             }
