@@ -53,7 +53,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 "/user/{user}/{tab}","/user/{user}/submitted/{sort}"})get(r,h,path);
             r.post(h,CONFIG,this);r.post(h,CONFIG+"/",this);
         }
-        ctx.log().info("Reddit Revival 0.1.9 · lector invitado");
+        ctx.log().info("Reddit Revival 0.1.10 · lector invitado");
     }
     private void get(Router r,String h,String path){
         r.get(h,path,this);
@@ -116,6 +116,8 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             if(p.length()>512||p.contains("..")||p.indexOf('\\')>=0)return fail(400);
             if(isFeed(p))context().log().info("Solicitud de portada recibida");
             Object body=read(r,p);
+            if(!threadId(p).isEmpty()&&body instanceof JSONArray)
+                Models.ensureCommentHtml(((JSONArray)body).getJSONObject(1));
             if(isFeed(p))context().log().info(test()?"Lista de prueba local":"Lista de lectura");
             else if(p.contains("/comments/"))context().log().info("Hilo · "+(body!=null?200:404));
             return body==null?fail(404):json(body);

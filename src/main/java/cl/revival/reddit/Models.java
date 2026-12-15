@@ -123,6 +123,21 @@ final class Models {
                  "a.thumbs.redditmedia.com".equals(u.getHost())||"b.thumbs.redditmedia.com".equals(u.getHost()));
         }catch(Exception invalid){return false;}
     }
+    static void ensureCommentHtml(JSONObject listing)throws Exception{
+        JSONArray children=listing.getJSONObject("data").getJSONArray("children");
+        for(int i=0;i<children.length();i++){
+            JSONObject row=children.optJSONObject(i);
+            if(row==null||!"t1".equals(row.optString("kind")))continue;
+            JSONObject data=row.getJSONObject("data");
+            if(!(data.opt("body_html") instanceof String)||data.optString("body_html").trim().isEmpty()){
+                String body=text(data,"body","");
+                data.put("body_html",html(body));
+            }
+            JSONObject nested=data.optJSONObject("replies");
+            if(nested!=null&&nested.optJSONObject("data")!=null&&nested.getJSONObject("data").optJSONArray("children")!=null)
+                ensureCommentHtml(nested);
+        }
+    }
     static JSONArray archiveThread(JSONObject post,JSONArray comments)throws Exception{
         JSONArray result=thread(post,null);
         JSONObject root=result.getJSONObject(1);

@@ -22,7 +22,7 @@ import org.json.JSONObject;
 import org.json.JSONTokener;
 
 final class Source {
-    static final String AGENT="RedditRevival/0.1.9 (PROJECT Legacy reader)";
+    static final String AGENT="RedditRevival/0.1.10 (PROJECT Legacy reader)";
     static final class Failure extends IOException {
         private static final long serialVersionUID=1;
         final int status;
