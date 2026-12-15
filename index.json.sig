@@ -1,0 +1,4 @@
+ple-signature-v1
+algorithm: ed25519
+key-id: 52d64ebb2d5b4821
+signature: tWPizPm41uMagZhZC7dIRUvxBg4ya6T3lzXZU+P0pHt9uujOOnNHxQ2rsAq7J76mH8H6Mulet14RLAuiCr1BBQ==
