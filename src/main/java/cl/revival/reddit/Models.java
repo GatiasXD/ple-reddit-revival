@@ -69,6 +69,12 @@ final class Models {
         def(o,"likes",JSONObject.NULL);def(o,"num_comments",0);
         for (String k: new String[]{"over_18","archived","is_video","hidden","saved","stickied","spoiler","edited","promoted","quarantine","is_self","can_gild","can_mod_post","hide_score"}) def(o,k,false);
     }
+    static JSONObject comment(JSONObject raw) throws Exception {
+        JSONObject c=raw.optJSONObject("top_comment");
+        if(c==null || text(c,"text","").trim().isEmpty())return null;
+        return new JSONObject().put("text",clip(c.getString("text"),500))
+            .put("author",text(c,"author","[no disponible]")).put("score",c.optInt("score",0));
+    }
     static JSONObject preview(JSONObject p,String source) throws Exception {
         String title=clip(text(p,"title","").trim(),300);
         if(title.length()==0) return null;
@@ -84,7 +90,11 @@ final class Models {
         JSONObject item=post(m.group(2),m.group(1),u.getRawPath(),title,body,p.optLong("created_utc",0),
             p.optInt("score",0),p.optInt("comments",0));
         JSONObject d=item.getJSONObject("data");
-        d.put("selftext_html","<!-- SC_OFF --><div class=\"md\"><p>"+esc(snippet)+"</p><p>Vista previa · <a href=\""+esc(source)+"\">Redlisten</a></p><p><a href=\""+esc(u.toString())+"\">Original en Reddit</a></p><p>Para cargar el hilo usa tu clave opcional en PLE.</p></div><!-- SC_ON -->");
+        d.put("author",text(p,"author","[no disponible]"));
+        String thumb=text(p,"thumbnail","");
+        if(thumb.matches("https://(?:[ab]\\.thumbs\\.redditmedia\\.com|preview\\.redd\\.it|i\\.redd\\.it)/[A-Za-z0-9_./?=&%+-]+"))
+            d.put("thumbnail",thumb);
+        d.put("selftext_html","<!-- SC_OFF --><div class=\"md\"><p>"+esc(snippet)+"</p><p>Vista previa · <a href=\""+esc(source)+"\">Redlisten</a></p><p><a href=\""+esc(u.toString())+"\">Ver el hilo y comentar en Reddit</a></p><p><a href=\"https://www.reddit.com/r/"+m.group(1)+"/submit/\">Crear publicación en r/"+m.group(1)+"</a></p><p>Para cargar el hilo usa tu clave opcional en PLE.</p></div><!-- SC_ON -->");
         return item;
     }
     static JSONObject local(String title,String detail,boolean test) throws Exception {

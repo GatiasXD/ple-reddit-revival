@@ -314,7 +314,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
     private synchronized void remember(JSONObject post,JSONObject reply)throws Exception{
         String id=post.getJSONObject("data").getString("id");
         posts.remove(id);posts.put(id,post);
-        if(reply!=null)replies.put(id,reply);else replies.remove(id);
+        if(reply!=null)replies.put(id,reply);
         if(posts.size()>60){
             String oldest=posts.keySet().iterator().next();posts.remove(oldest);replies.remove(oldest);
         }
@@ -349,10 +349,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 }
                 String id=d.getString("id");
                 if(map.containsKey(id)&&Models.text(p,"snippet","").length()==0)continue;
-                JSONObject c=p.optJSONObject("top_comment");
-                JSONObject reply=null;
-                if(c!=null&&!c.isNull("text"))reply=new JSONObject().put("text","Extracto de Redlisten · "+Models.clip(c.getString("text"),500)).put("score",c.optInt("score",0));
-                map.put(id,post);remember(post,reply);
+                map.put(id,post);remember(post,Models.comment(p));
             }
         }
         JSONArray out=new JSONArray();String last=null;
@@ -418,7 +415,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         boolean community=path.equals("/subreddits/search")||Find.has(types,"sr")||Find.has(types,"subreddit");
         boolean links=!community||Find.has(types,"link");
         boolean mixed=community&&links;
-        boolean online=context().settings().getBoolean("onlineSearch");
+        boolean online=context().settings().getBoolean("searchPostsOnline");
         boolean expanded=!key.isEmpty()&&online;
         boolean named=Find.explicitSub(term);
         String filter=named?Find.communityTerm(term):sub;
@@ -535,7 +532,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 String id=data.getString("id");
                 if(!sub.equalsIgnoreCase(data.getString("subreddit"))||out.containsKey(id))continue;
                 if(!copy.isEmpty())data.put("title","["+copy+"] "+data.getString("title")).put("link_flair_text",copy);
-                out.put(id,row);remember(row,null);
+                out.put(id,row);remember(row,Models.comment(raw));
                 if(out.size()>=20)return;
             }
         }

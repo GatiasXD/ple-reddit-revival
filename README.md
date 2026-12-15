@@ -1,13 +1,13 @@
-# Reddit Revival 0.1.6 para PROJECT:Legacy
+# Reddit Revival 0.1.7 para PROJECT:Legacy
 
-Tweak independiente de solo lectura. Esta edición experimental da prioridad al APK original de Reddit **2.26.1 (207440)** en Android **4.4.2**, sin parche ni cambio de firma. Identificador del tweak `cl.revival.reddit`. La interfaz es la de Reddit de 2018. No requiere RedditLocalProxy.
+Tweak independiente de solo lectura. Esta edición experimental da prioridad al APK original de Reddit **2.26.1 (207440)** en Android **4.4.2**, sin parche ni cambio de firma. Identificador del tweak `cl.revival.reddit`. La interfaz es la de Reddit de 2018.
 
 ## Actualización desde la 0.1.4 con Magisk
 
 1. En los ajustes de Android abre **Aplicaciones → Reddit → Forzar detención**. No borres los datos.
 2. En **PLE → Tweaks** apaga **Reddit Revival** y espera a que aparezca en *Disabled*. Al actualizar la versión anterior encendida, una de las pruebas produjo un error de puerto ocupado.
-3. Toca **Install from file…** y elige el archivo **RedditRevival.ple** del ZIP extraído o el archivo individual **RedditRevival_0.1.6.ple**. Ambos son idénticos. La firma sigue siendo **52d64ebb2d5b4821**. Si ya tienes la clave pública, omite su importación.
-4. Comprueba que aparezca **0.1.6**. Al tocar el nombre, deja la clave opcional vacía y *Prueba sin conexión* apagada. Para la primera prueba deja *Popular* en `Android,Chile,technology` y activa *Probar primero la red de Android*. Si cambias ajustes, pulsa **Save**. Vuelve a la lista y activa el tweak.
+3. Toca **Install from file…** y elige el archivo **RedditRevival.ple** del ZIP extraído o el archivo individual **RedditRevival_0.1.7.ple**. Ambos son idénticos. La firma sigue siendo **52d64ebb2d5b4821**. Si ya tienes la clave pública, omite su importación.
+4. Comprueba que aparezca **0.1.7**. Al tocar el nombre, deja la clave opcional vacía y *Prueba sin conexión* apagada. Para la primera prueba deja *Popular* en `Android,Chile,technology` y activa *Probar primero la red de Android*. Si cambias ajustes, pulsa **Save**. Vuelve a la lista y activa el tweak.
 5. En el APK original de Reddit 2.26.1, toca **SKIP FOR NOW** si se ofrece y entra en **Popular**. Si ves *Reddit Revival · Descargando*, espera unos segundos y desliza hacia abajo desde el primer elemento. Si la red está lenta, vuelve a intentar el gesto después de un minuto. La aplicación de 2018 requiere actualizar la vista para ver el resultado de la descarga en segundo plano.
 
 Si **System** indica **Root mode** con Magisk, el estado *VPN · Not set up* es normal. Deja el modo actual. El tweak respeta el sistema de red que ya elegiste en PLE. No hay que activar la VPN ni regenerar certificados para instalar la actualización.
@@ -17,7 +17,7 @@ Si **System** indica **Root mode** con Magisk, el estado *VPN · Not set up* es 
 Abre la lupa de Reddit y pulsa **Ir** o **Go** en el teclado después de escribir. Prueba primero con `android`. La pantalla combinada muestra hasta tres comunidades y debajo las publicaciones. Cuando hay más comunidades, pulsa **View all** o el botón equivalente para abrir la lista completa. Para buscar una comunidad concreta escribe `r/chile`. Las sugerencias que solicite el APK durante la escritura se generan en el teléfono. Algunas pantallas solo consultan al pulsar **Ir**.
 
 - **Búsqueda local** funciona de fábrica con las publicaciones abiertas y las copias disponibles de Android, Chile y technology. Reconoce varias palabras e ignora las tildes. Al buscar desde una comunidad filtra las publicaciones de esa comunidad.
-- **Búsqueda por Internet** se activa en **PLE → Tweaks → Reddit Revival → Buscar en Redlisten → Save**. Las consultas confirmadas salen del teléfono y se envían a Redlisten. La vista pública por tema aporta hasta diez muestras y se combina con las coincidencias locales. Prueba con `samsung` o `playstation`. No requiere una clave. La fuente puede tardar en calcular un tema nuevo, devolver pocos resultados o no tener datos.
+- **Búsqueda por Internet** viene activada y se puede desactivar en **PLE → Tweaks → Reddit Revival → Buscar en Redlisten → Save**. Las consultas confirmadas salen del teléfono y se envían a Redlisten. La vista pública por tema aporta hasta diez muestras y se combina con las coincidencias locales. Prueba con `samsung` o `playstation`. No requiere una clave. La fuente puede tardar en calcular un tema nuevo, devolver pocos resultados o no tener datos.
 - **Si aparece “Buscando”**, espera unos segundos, vuelve a la lupa y repite la búsqueda. Para un tema que la fuente todavía está calculando espera al menos un minuto. Si ya había coincidencias locales se muestran mientras se descarga la consulta en segundo plano. La pantalla antigua no vuelve a pedir por sí sola los resultados nuevos.
 - **Límites**. Los nombres se obtienen de una lista corta de comunidades, de las comunidades configuradas y de publicaciones y vistas previas. Un nombre escrito con `r/` permite intentar abrirlo y no garantiza que exista o que la fuente lo tenga. El buscador público no ofrece un directorio completo de usuarios ni de todos los hilos de Reddit.
 
