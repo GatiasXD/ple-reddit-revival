@@ -119,7 +119,7 @@ final class Models {
         try{
             URI u=new URI(url);
             return "https".equals(u.getScheme())&&u.getUserInfo()==null&&u.getPort()==-1&&
-                ("i.redd.it".equals(u.getHost())||"preview.redd.it".equals(u.getHost())||
+                ("i.redd.it".equals(u.getHost())||"preview.redd.it".equals(u.getHost())||"external-preview.redd.it".equals(u.getHost())||
                  "a.thumbs.redditmedia.com".equals(u.getHost())||"b.thumbs.redditmedia.com".equals(u.getHost()));
         }catch(Exception invalid){return false;}
     }

@@ -1,10 +1,10 @@
-# Reddit Revival 0.1.8 para PROJECT:Legacy
+# Reddit Revival 0.1.9 para PROJECT:Legacy
 
 Tweak independiente de solo lectura. Esta edición experimental da prioridad al APK original de Reddit **2.26.1 (207440)** en Android **4.4.2**, sin parche ni cambio de firma. Identificador del tweak `cl.revival.reddit`. La interfaz es la de Reddit de 2018.
 
 ## Autores, imágenes y comentarios
 
-La edición 0.1.8 consulta Arctic Shift por ID público para completar las tarjetas con el autor, la miniatura y la primera imagen de una galería cuando están disponibles. Al abrir el hilo solicita hasta 25 comentarios y organiza las respuestas bajo su comentario padre. La opción viene activada en PLE. Si la primera carga solo muestra el extracto, actualiza la lista o vuelve a abrir el hilo tras unos segundos.
+Inicio y Popular consultan primero el listado reciente de Arctic Shift, con hasta ocho publicaciones por comunidad. Al mostrar la lista, el lector anticipa la carga del primer hilo que indica tener comentarios. Para completar otras vistas, consulta Arctic Shift por ID público para completar las tarjetas con el autor, la miniatura y la primera imagen de una galería cuando están disponibles. Al abrir el hilo solicita hasta 25 comentarios y organiza las respuestas bajo su comentario padre. La opción viene activada en PLE. Si la primera carga solo muestra el extracto, actualiza la lista o vuelve a abrir el hilo tras unos segundos.
 
 ## Versiones anteriores
 
@@ -14,17 +14,17 @@ En cada actualización, mueve los paquetes anteriores a [oldversions](oldversion
 
 1. En los ajustes de Android abre **Aplicaciones → Reddit → Forzar detención**. No borres los datos.
 2. En **PLE → Tweaks** apaga **Reddit Revival** y espera a que aparezca en *Disabled*. Al actualizar la versión anterior encendida, una de las pruebas produjo un error de puerto ocupado.
-3. Toca **Install from file…** y elige el archivo **RedditRevival.ple** del ZIP extraído o el archivo individual **RedditRevival_0.1.8.ple**. Ambos son idénticos. La firma sigue siendo **52d64ebb2d5b4821**. Si ya tienes la clave pública, omite su importación.
-4. Comprueba que aparezca **0.1.8**. Al tocar el nombre, deja la clave opcional vacía y *Prueba sin conexión* apagada. Para la primera prueba deja *Popular* en `Android,Chile,technology` y activa *Probar primero la red de Android*. Si cambias ajustes, pulsa **Save**. Vuelve a la lista y activa el tweak.
+3. Toca **Install from file…** y elige el archivo **RedditRevival.ple** del ZIP extraído o el archivo individual **RedditRevival_0.1.9.ple**. Ambos son idénticos. La firma sigue siendo **52d64ebb2d5b4821**. Si ya tienes la clave pública, omite su importación.
+4. Comprueba que aparezca **0.1.9**. Al tocar el nombre, deja la clave opcional vacía y *Prueba sin conexión* apagada. Para la primera prueba deja *Popular* en `aww,Android,technology` y activa *Probar primero la red de Android*. Si cambias ajustes, pulsa **Save**. Vuelve a la lista y activa el tweak.
 5. En el APK original de Reddit 2.26.1, toca **SKIP FOR NOW** si se ofrece y entra en **Popular**. Si ves *Reddit Revival · Descargando*, espera unos segundos y desliza hacia abajo desde el primer elemento. Si la red está lenta, vuelve a intentar el gesto después de un minuto. La aplicación de 2018 requiere actualizar la vista para ver el resultado de la descarga en segundo plano.
 
 Si **System** indica **Root mode** con Magisk, el estado *VPN · Not set up* es normal. Deja el modo actual. El tweak respeta el sistema de red que ya elegiste en PLE. No hay que activar la VPN ni regenerar certificados para instalar la actualización.
 
 ## Buscar en Reddit 2.26.1
 
-Abre la lupa de Reddit y pulsa **Ir** o **Go** en el teclado después de escribir. Prueba primero con `android`. La pantalla combinada muestra hasta tres comunidades y debajo las publicaciones. Cuando hay más comunidades, pulsa **View all** o el botón equivalente para abrir la lista completa. Para buscar una comunidad concreta escribe `r/chile`. Las sugerencias que solicite el APK durante la escritura se generan en el teléfono. Algunas pantallas solo consultan al pulsar **Ir**.
+Abre la lupa de Reddit y pulsa **Ir** o **Go** en el teclado después de escribir. Prueba primero con `android`. La pantalla combinada muestra hasta tres comunidades y debajo las publicaciones. Cuando hay más comunidades, pulsa **View all** o el botón equivalente para abrir la lista completa. Para buscar una comunidad concreta escribe `r/aww`. Las sugerencias que solicite el APK durante la escritura se generan en el teléfono. Algunas pantallas solo consultan al pulsar **Ir**.
 
-- **Búsqueda local** funciona de fábrica con las publicaciones abiertas y las copias disponibles de Android, Chile y technology. Reconoce varias palabras e ignora las tildes. Al buscar desde una comunidad filtra las publicaciones de esa comunidad.
+- **Búsqueda local** funciona de fábrica con las publicaciones abiertas y las copias disponibles de Android, aww y technology. Reconoce varias palabras e ignora las tildes. Al buscar desde una comunidad filtra las publicaciones de esa comunidad.
 - **Búsqueda por Internet** viene activada y se puede desactivar en **PLE → Tweaks → Reddit Revival → Buscar en Redlisten → Save**. Las consultas confirmadas salen del teléfono y se envían a Redlisten. La vista pública por tema aporta hasta diez muestras y se combina con las coincidencias locales. Prueba con `samsung` o `playstation`. No requiere una clave. La fuente puede tardar en calcular un tema nuevo, devolver pocos resultados o no tener datos.
 - **Si aparece “Buscando”**, espera unos segundos, vuelve a la lupa y repite la búsqueda. Para un tema que la fuente todavía está calculando espera al menos un minuto. Si ya había coincidencias locales se muestran mientras se descarga la consulta en segundo plano. La pantalla antigua no vuelve a pedir por sí sola los resultados nuevos.
 - **Límites**. Los nombres se obtienen de una lista corta de comunidades, de las comunidades configuradas y de publicaciones y vistas previas. Un nombre escrito con `r/` permite intentar abrirlo y no garantiza que exista o que la fuente lo tenga. El buscador público no ofrece un directorio completo de usuarios ni de todos los hilos de Reddit.
@@ -41,7 +41,7 @@ La sesión queda en el navegador. Cierra la sesión desde la web de Reddit si lo
 
 | Lo que ves en Popular | Qué significa y cómo seguir |
 |---|---|
-| Tarjetas de r/Android, r/chile o r/technology | La lista se cargó. Las copias del PC y las copias de más de una hora llevan una etiqueta con fecha y hora local de guardado. |
+| Tarjetas de r/Android, r/aww o r/technology | La lista se cargó. Las copias del PC y las copias de más de una hora llevan una etiqueta con fecha y hora local de guardado. |
 | Reddit Revival · Descargando | El APK llega al tweak. Desliza hacia abajo para comprobar si terminó. |
 | Fuente no disponible | El lector respondió, pero faltan datos. Revisa la hora del teléfono e Internet. Con 429, espera antes de actualizar. Si no se resuelve, prueba la opción de PC. |
 | We had some trouble getting to Reddit | Toca el nombre de Reddit Revival en PLE, activa **Prueba sin conexión**, guarda, cierra Reddit por completo y vuelve a entrar en Popular. Si tampoco aparece la tarjeta de prueba, revisa el APK original y si el contador **Requests** del tweak aumenta al actualizar. Después apaga la prueba. |
@@ -61,7 +61,7 @@ En **PLE → Logs**, la línea **Solicitud de portada recibida** indica que el t
 ## Qué se puede leer
 
 - **Sin clave** se consultan las vistas públicas de [Redlisten](https://redlisten.com/docs), un servicio externo. Cada comunidad ofrece hasta diez hilos destacados de la semana y diez recientes. El lector elimina duplicados. Los títulos, puntuaciones y extractos dependen de la fuente. Cuando la fuente omite el autor o el texto, el lector deja constancia o muestra solo el enlace. La cifra de comentarios corresponde al hilo original.
-- **Popular** ofrece la selección configurada en PLE, inicialmente Android, Chile y technology. En la vista pública cada página corresponde a una comunidad. Al llegar al final de la selección no se vuelven a repetir las páginas. **Hot** da prioridad a los destacados y **New** a los recientes. Las otras clasificaciones usan la aproximación semanal. El campo **Inicio** se utiliza solo en clientes que solicitan el inicio por red.
+- **Popular** ofrece la selección configurada en PLE, inicialmente Android, aww y technology. En la vista pública cada página corresponde a una comunidad. Al llegar al final de la selección no se vuelven a repetir las páginas. **Hot** da prioridad a los destacados y **New** a los recientes. Las otras clasificaciones usan la aproximación semanal. El campo **Inicio** se utiliza solo en clientes que solicitan el inicio por red.
 - **Opcional**. Si ya tienes una clave propia de [Redlisten](https://app.redlisten.com/), puedes introducirla en el campo secreto de PLE. Se utiliza solo con la API de lectura de ese proveedor. Está implementada la consulta de listas paginadas, búsquedas, usuarios e hilos. Esta opción está sujeta a los límites del proveedor y se probó con respuestas simuladas.
 - El APK se mantiene como invitado. No permite votos, envío de comentarios, suscripciones, publicaciones, chat ni mensajes. Tampoco se promete reproducción de vídeo. La vista pública no da acceso al hilo completo, a fotos ni al ranking mundial de Reddit. Algunas versiones anteriores usan rutas similares, pero solo se examinó el APK 2.26.1.
 
@@ -71,14 +71,14 @@ El lector inicia la consulta de la primera comunidad de Popular al recibir el ar
 
 Con **Probar primero la red de Android** se usa el DNS y la conexión HTTPS normal del teléfono para las comunidades públicas. En KitKat esta vía solicita TLS 1.2. Si el teléfono no consigue conectarse se intenta con el cliente de PLE. Ambas rutas conservan la verificación del certificado. Si desactivas esa opción solo se utiliza el cliente de PLE. Una respuesta HTTP de error del servidor no se vuelve a solicitar por otra vía. Las búsquedas por tema admiten ambas rutas. Las solicitudes con clave pasan siempre por PLE.
 
-Las vistas públicas de Android, Chile y technology que se descargan desde el teléfono se guardan en el almacenamiento privado del tweak si ocupan como máximo 32 000 caracteres. Se consideran frescas durante una hora. Al abrir la comunidad después de esa hora se intenta renovar la copia y se puede seguir leyendo la anterior, identificada por la fecha de guardado. Una copia de siete días o más deja de usarse. Las copias privadas vencidas se retiran al consultar de nuevo la comunidad. Las búsquedas, las comunidades personalizadas y las respuestas con clave quedan fuera de esa copia persistente.
+Las vistas públicas de Android, aww y technology que se descargan desde el teléfono se guardan en el almacenamiento privado del tweak si ocupan como máximo 32 000 caracteres. Se consideran frescas durante una hora. Al abrir la comunidad después de esa hora se intenta renovar la copia y se puede seguir leyendo la anterior, identificada por la fecha de guardado. Una copia de siete días o más deja de usarse. Las copias privadas vencidas se retiran al consultar de nuevo la comunidad. Las búsquedas, las comunidades personalizadas y las respuestas con clave quedan fuera de esa copia persistente.
 
 ## Alternativa desde Windows por USB
 
-En Windows 10 moderno u 11 conecta un teléfono con ADB autorizado y ejecuta **Actualizar_desde_PC.bat**. Usa curl.exe para descargar las vistas públicas de Android, Chile y technology desde Redlisten. El BAT copia los tres archivos a **Android/data/net.ple.manager/files/RedditRevival** del almacenamiento compartido del teléfono y reemplaza las copias con el mismo nombre. Con la clave opcional vacía y el modo de prueba apagado, abre **Popular** y desliza hacia abajo. También puedes colocar los tres archivos desde un PC sin ADB. Guarda cada enlace como archivo con el nombre indicado, sin añadir la extensión .txt.
+En Windows 10 moderno u 11 conecta un teléfono con ADB autorizado y ejecuta **Actualizar_desde_PC.bat**. Usa curl.exe para descargar las vistas públicas de Android, aww y technology desde Redlisten. El BAT copia los tres archivos a **Android/data/net.ple.manager/files/RedditRevival** del almacenamiento compartido del teléfono y reemplaza las copias con el mismo nombre. Con la clave opcional vacía y el modo de prueba apagado, abre **Popular** y desliza hacia abajo. También puedes colocar los tres archivos desde un PC sin ADB. Guarda cada enlace como archivo con el nombre indicado, sin añadir la extensión .txt.
 
 - [android.json](https://redlisten.com/r/android?format=json)
-- [chile.json](https://redlisten.com/r/chile?format=json)
+- [aww.json](https://redlisten.com/r/aww?format=json)
 - [technology.json](https://redlisten.com/r/technology?format=json)
 
 Las vistas del PC llevan la etiqueta *Copia del PC*. El lector usa la más nueva entre la copia privada y la del PC, según el reloj del teléfono y la fecha del archivo. Pasada una hora intenta renovar los datos desde el teléfono. Ignora archivos de siete días o más. Los del PC permanecen en la carpeta hasta que los borres o reemplaces y otras aplicaciones con permiso de almacenamiento podrían leerlos.

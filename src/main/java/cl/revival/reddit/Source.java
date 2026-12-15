@@ -22,7 +22,7 @@ import org.json.JSONObject;
 import org.json.JSONTokener;
 
 final class Source {
-    static final String AGENT="RedditRevival/0.1.8 (PROJECT Legacy reader)";
+    static final String AGENT="RedditRevival/0.1.9 (PROJECT Legacy reader)";
     static final class Failure extends IOException {
         private static final long serialVersionUID=1;
         final int status;
@@ -109,7 +109,7 @@ final class Source {
         if(warm)throw new Pending();
         try{
             // Keep a little more time for an explicit search. Never hold up the feed.
-            int budget=url.startsWith("https://redlisten.com/reddit/")||url.contains("/search?")?1750:MAX_WAIT_MS;
+            int budget=url.startsWith("https://redlisten.com/reddit/")||url.contains("/search?")?1500:MAX_WAIT_MS;
             return task.get(budget,TimeUnit.MILLISECONDS);
         }
         catch(TimeoutException stillRunning){throw new Pending();}
@@ -197,7 +197,7 @@ final class Source {
             return content;
         }finally{resp.close();}
     }
-    private static boolean known(String slug){return slug.matches("android|chile|technology");}
+    private static boolean known(String slug){return slug.matches("android|aww|technology");}
     private static JSONObject validate(String raw,String slug)throws Exception{
         boundDepth(raw);
         JSONObject page=new JSONObject(raw);
@@ -296,13 +296,18 @@ final class Source {
     }
     static String param(String v) throws Exception { return URLEncoder.encode(v,"UTF-8"); }
     private static final String ARCHIVE="https://arctic-shift.photon-reddit.com/api/";
+    JSONArray archiveFeed(String sub,boolean warm)throws Exception{
+        if(!sub.matches("[a-z0-9_]{1,32}"))throw new Failure(400);
+        String data=load(ARCHIVE+"posts/search?subreddit="+sub+"&limit=8&sort=desc",null,null,warm);
+        return new JSONObject(data).getJSONArray("data");
+    }
     JSONArray archivedPosts(String ids)throws Exception{
         if(!ids.matches("[a-zA-Z0-9]{1,18}(,[a-zA-Z0-9]{1,18}){0,19}"))throw new Failure(400);
         return new JSONObject(load(ARCHIVE+"posts/ids?ids="+ids,null,null,false)).getJSONArray("data");
     }
-    JSONArray archivedComments(String id)throws Exception{
+    JSONArray archivedComments(String id,boolean warm)throws Exception{
         if(!id.matches("[a-zA-Z0-9]{1,18}"))throw new Failure(400);
-        return new JSONObject(load(ARCHIVE+"comments/search?link_id="+id+"&sort=asc&limit=25&fields=id,author,body,score,parent_id,link_id,created_utc",null,null,false)).getJSONArray("data");
+        return new JSONObject(load(ARCHIVE+"comments/search?link_id="+id+"&sort=asc&limit=25&fields=id,author,body,score,parent_id,link_id,created_utc",null,null,warm)).getJSONArray("data");
     }
     Object api(String path,String params,String key) throws Exception {
         if(!path.matches("/(?:r/[A-Za-z0-9_+]{1,102}/(?:hot|rising|controversial|new|top|search|about)|comments/[A-Za-z0-9]{1,18}|search|subreddits/search|user/[A-Za-z0-9_-]{1,32}/(?:submitted|comments|about)|api/info|by_id/t3_[A-Za-z0-9]{1,18})"))throw new Failure(400);

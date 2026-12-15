@@ -53,7 +53,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 "/user/{user}/{tab}","/user/{user}/submitted/{sort}"})get(r,h,path);
             r.post(h,CONFIG,this);r.post(h,CONFIG+"/",this);
         }
-        ctx.log().info("Reddit Revival 0.1.6 · lector invitado");
+        ctx.log().info("Reddit Revival 0.1.9 · lector invitado");
     }
     private void get(Router r,String h,String path){
         r.get(h,path,this);
@@ -134,7 +134,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             if(isFeed(p)&&q(r,"after").length()==0){
                 String note=code==429?"La fuente ha alcanzado su límite. Espera antes de actualizar.":
                     (code==401||code==403)?"Revisa tu clave opcional de Redlisten o déjala vacía para usar el modo público.":
-                    code==404?"Redlisten no ofrece una vista de esta comunidad. Prueba Android o Chile.":
+                    code==404?"Redlisten no ofrece una vista de esta comunidad. Prueba Android o aww.":
                     "No llegó una respuesta válida de Redlisten. Revisa Internet y la fecha del teléfono. Espera unos segundos y desliza hacia abajo. También puedes usar Actualizar_desde_PC.bat.";
 
                 try{return json(one(Models.local("Reddit Revival · Fuente no disponible ("+code+")",note,false)));}catch(Exception ignored){}
@@ -183,7 +183,10 @@ public final class RedditRevival extends AbstractTweak implements Handler {
     }
     private void preparePopular(){
         if(test()||setting("key").length()!=0)return;
-        source.warm(communities("popular").get(0));
+        String sub=communities("popular").get(0);
+        if(context().settings().getBoolean("archiveDetails")){
+            try{source.archiveFeed(sub,true);}catch(Exception pending){}
+        }else source.warm(sub);
     }
     // Use the installed app's own defaults. Without them leave its existing configuration intact.
     private synchronized Response configuration(){
@@ -206,7 +209,8 @@ public final class RedditRevival extends AbstractTweak implements Handler {
 
     private List<String> communities(String pref){
         List<String> subs=new ArrayList<String>();
-        for(String part:setting(pref).split(",")){
+        String configured=setting(pref+"Communities");
+        for(String part:configured.split(",")){
             String sub=part.trim().toLowerCase(Locale.US).replaceFirst("^/?r/","");
             if(validSub(sub)&&!subs.contains(sub))subs.add(sub);
             if(subs.size()==3)break;
@@ -259,7 +263,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 synchronized(this){post=posts.get(id);}
                 if(post!=null&&context().settings().getBoolean("archiveDetails")){
                     try{
-                        JSONArray rich=Models.archiveThread(post,source.archivedComments(id));
+                        JSONArray rich=Models.archiveThread(post,source.archivedComments(id,false));
                         if(rich.getJSONObject(1).getJSONObject("data").getJSONArray("children").length()>0)return rich;
                     }catch(Exception unavailable){context().log().info("Comentarios de archivo pendientes o sin datos");}
                 }
@@ -297,6 +301,36 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 synchronized(this){target=pages.get(pageGroup+after);}
                 if(target==null||target.intValue()>=group.size())return Models.empty();
                 page=target.intValue();
+            }
+            if(context().settings().getBoolean("archiveDetails")&&("hot".equals(sort)||"best".equals(sort)||"new".equals(sort))){
+                try{
+                    JSONArray rows=source.archiveFeed(group.get(page),false);
+                    JSONArray out=new JSONArray();
+                    String last=null;
+                    for(int i=0;i<rows.length();i++){
+                        JSONObject raw=rows.optJSONObject(i);
+                        if(raw==null||!group.get(page).equalsIgnoreCase(raw.optString("subreddit"))||
+                           !raw.isNull("removed_by_category")||raw.optBoolean("over_18")||raw.optBoolean("quarantine")||
+                           !raw.optString("id").matches("[a-z0-9]{1,18}")||raw.isNull("title"))continue;
+                        Models.def(raw,"name","t3_"+raw.getString("id"));
+                        Models.fill(raw);
+                        Models.enrich(raw,raw);
+                        String body=Models.text(raw,"selftext","");
+                        if(!body.isEmpty())Models.def(raw,"selftext_html",Models.html(body));
+                        JSONObject row=Models.row("t3",raw);
+                        remember(row,null);out.put(row);last=raw.getString("name");
+                    }
+                    if(out.length()>0){
+                        for(int i=0;i<out.length();i++){
+                            JSONObject post=out.getJSONObject(i).getJSONObject("data");
+                            if(post.optInt("num_comments")>0){
+                                try{source.archivedComments(post.getString("id"),true);}catch(Exception pending){}
+                                break;
+                            }
+                        }
+                        return pageList(out,last,pageGroup,page,group.size());
+                    }
+                }catch(Exception unavailable){context().log().info("Portada de archivo pendiente; consultando vista pública");}
             }
             return preview(group.get(page),sort,false,pageGroup,page,group.size());
         }
@@ -374,6 +408,11 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         }
         JSONArray out=new JSONArray();String last=null;
         for(JSONObject post:map.values()){out.put(post);last=post.getJSONObject("data").getString("name");}
+        if(out.length()==0)throw new Source.Failure(502);
+        context().log().info((copy.length()==0?"Vista pública":copy)+" · "+out.length()+" publicaciones");
+        return pageList(out,last,group,pageIndex,count);
+    }
+    private JSONObject pageList(JSONArray out,String last,String group,int pageIndex,int count)throws Exception{
         String after=null;
         if(pageIndex+1<count&&last!=null){
             after=last;
@@ -382,8 +421,6 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 if(pages.size()>32)pages.remove(pages.keySet().iterator().next());
             }
         }
-        if(out.length()==0)throw new Source.Failure(502);
-        context().log().info((copy.length()==0?"Vista pública":copy)+" · "+out.length()+" publicaciones");
         return Models.list(out,after);
     }
     private List<String> knownNames()throws Exception{
@@ -502,7 +539,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             String[] words=folded.split(" ");
             matchCached(items,words,filter);
             if(items.size()<20){
-                for(String name:new String[]{"android","chile","technology"}){
+                for(String name:new String[]{"android","aww","technology"}){
                     if(!filter.isEmpty()&&!filter.equalsIgnoreCase(name))continue;
                     if(items.size()>=10)continue;
                     try{

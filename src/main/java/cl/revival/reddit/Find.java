@@ -20,7 +20,7 @@ final class Find {
         "/api/subreddit_autocomplete","/api/subreddit_autocomplete_v2"};
     private static final Pattern MARKS=Pattern.compile("\\p{M}+");
     private static final Pattern BREAKS=Pattern.compile("[^\\p{L}\\p{N}_]+");
-    private static final String[] NAMES={"Android","chile","technology","aww","AskReddit","gaming",
+    private static final String[] NAMES={"Android","technology","aww","AskReddit","gaming",
         "Minecraft","samsung","AndroidApps","AndroidGaming","GalaxyS","AndroidQuestions","playstation",
         "Xbox","nintendo","linux","windows","programming","science","space","pics","news","movies","music"};
     private Find(){}
