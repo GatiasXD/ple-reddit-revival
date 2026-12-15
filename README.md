@@ -2,6 +2,10 @@
 
 Tweak independiente de solo lectura. Esta edición experimental da prioridad al APK original de Reddit **2.26.1 (207440)** en Android **4.4.2**, sin parche ni cambio de firma. Identificador del tweak `cl.revival.reddit`. La interfaz es la de Reddit de 2018.
 
+## Versiones anteriores
+
+En cada actualización, mueve los paquetes anteriores a [oldversions](oldversions/) y vuelve a firmar el catálogo de PLE con la versión vigente como única entrada.
+
 ## Actualización desde la 0.1.4 con Magisk
 
 1. En los ajustes de Android abre **Aplicaciones → Reddit → Forzar detención**. No borres los datos.
