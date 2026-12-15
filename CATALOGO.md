@@ -1,0 +1,1 @@
+En PLE abre Browse → Add repository y pega `https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main`. Firma independiente `52d64ebb2d5b4821`.
