@@ -1,4 +1,4 @@
-# Reddit Revival 0.1.5 para PROJECT:Legacy
+# Reddit Revival 0.1.6 para PROJECT:Legacy
 
 Tweak independiente de solo lectura. Esta edición experimental da prioridad al APK original de Reddit **2.26.1 (207440)** en Android **4.4.2**, sin parche ni cambio de firma. Identificador del tweak `cl.revival.reddit`. La interfaz es la de Reddit de 2018. No requiere RedditLocalProxy.
 
@@ -6,8 +6,8 @@ Tweak independiente de solo lectura. Esta edición experimental da prioridad al 
 
 1. En los ajustes de Android abre **Aplicaciones → Reddit → Forzar detención**. No borres los datos.
 2. En **PLE → Tweaks** apaga **Reddit Revival** y espera a que aparezca en *Disabled*. Al actualizar la versión anterior encendida, una de las pruebas produjo un error de puerto ocupado.
-3. Toca **Install from file…** y elige el archivo **RedditRevival.ple** del ZIP extraído o el archivo individual **RedditRevival_0.1.5.ple**. Ambos son idénticos. La firma sigue siendo **52d64ebb2d5b4821**. Si ya tienes la clave pública, omite su importación.
-4. Comprueba que aparezca **0.1.5**. Al tocar el nombre, deja la clave opcional vacía y *Prueba sin conexión* apagada. Para la primera prueba deja *Popular* en `Android,Chile,technology` y activa *Probar primero la red de Android*. Si cambias ajustes, pulsa **Save**. Vuelve a la lista y activa el tweak.
+3. Toca **Install from file…** y elige el archivo **RedditRevival.ple** del ZIP extraído o el archivo individual **RedditRevival_0.1.6.ple**. Ambos son idénticos. La firma sigue siendo **52d64ebb2d5b4821**. Si ya tienes la clave pública, omite su importación.
+4. Comprueba que aparezca **0.1.6**. Al tocar el nombre, deja la clave opcional vacía y *Prueba sin conexión* apagada. Para la primera prueba deja *Popular* en `Android,Chile,technology` y activa *Probar primero la red de Android*. Si cambias ajustes, pulsa **Save**. Vuelve a la lista y activa el tweak.
 5. En el APK original de Reddit 2.26.1, toca **SKIP FOR NOW** si se ofrece y entra en **Popular**. Si ves *Reddit Revival · Descargando*, espera unos segundos y desliza hacia abajo desde el primer elemento. Si la red está lenta, vuelve a intentar el gesto después de un minuto. La aplicación de 2018 requiere actualizar la vista para ver el resultado de la descarga en segundo plano.
 
 Si **System** indica **Root mode** con Magisk, el estado *VPN · Not set up* es normal. Deja el modo actual. El tweak respeta el sistema de red que ya elegiste en PLE. No hay que activar la VPN ni regenerar certificados para instalar la actualización.
