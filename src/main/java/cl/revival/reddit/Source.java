@@ -22,7 +22,7 @@ import org.json.JSONObject;
 import org.json.JSONTokener;
 
 final class Source {
-    static final String AGENT="RedditRevival/0.1.11 (PROJECT Legacy reader)";
+    static final String AGENT="RedditRevival/0.1.12 (PROJECT Legacy reader)";
     static final class Failure extends IOException {
         private static final long serialVersionUID=1;
         final int status;
@@ -111,7 +111,9 @@ final class Source {
         try{
             // Keep a little more time for an explicit search. Never hold up the feed.
             int budget=url.startsWith("https://redlisten.com/reddit/")||url.contains("/search?")?1500:MAX_WAIT_MS;
-            return task.get(openThread?10000:budget,TimeUnit.MILLISECONDS);
+            if(url.startsWith("https://www.reddit.com/user/"))budget=4000;
+            if(url.contains("&limit=25&sort=desc"))budget=3500;
+            return task.get(openThread||url.contains("/comments/ids?")?10000:budget,TimeUnit.MILLISECONDS);
         }
         catch(TimeoutException stillRunning){throw new Pending();}
         catch(InterruptedException stopped){Thread.currentThread().interrupt();throw new Pending();}
@@ -301,6 +303,16 @@ final class Source {
         if(!sub.matches("[a-z0-9_]{1,32}"))throw new Failure(400);
         String data=load(ARCHIVE+"posts/search?subreddit="+sub+"&limit=8&sort=desc",null,null,warm);
         return new JSONObject(data).getJSONArray("data");
+    }
+    JSONArray archiveQuery(String collection,String parameter,String value,String title)throws Exception{
+        if(!collection.matches("posts|comments")||!parameter.matches("author|subreddit|ids")||value.isEmpty())throw new Failure(400);
+        String path=parameter.equals("ids")?"/ids?ids="+param(value):"/search?"+parameter+"="+param(value)+"&limit=25&sort=desc";
+        if(!title.isEmpty())path+="&title="+param(title);
+        return new JSONObject(load(ARCHIVE+collection+path,null,null,false)).getJSONArray("data");
+    }
+    JSONObject publicProfile(String user)throws Exception{
+        if(!user.matches("[A-Za-z0-9_-]{1,32}"))throw new Failure(400);
+        return new JSONObject(load("https://www.reddit.com/user/"+user+"/about.json?raw_json=1",null,null,false));
     }
     JSONArray archivedPosts(String ids)throws Exception{
         if(!ids.matches("[a-zA-Z0-9]{1,18}(,[a-zA-Z0-9]{1,18}){0,19}"))throw new Failure(400);

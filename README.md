@@ -1,10 +1,14 @@
-# Reddit Revival 0.1.11 para PROJECT:Legacy
+# Reddit Revival 0.1.12 para PROJECT:Legacy
 
 Tweak independiente de solo lectura. Esta edición experimental da prioridad al APK original de Reddit **2.26.1 (207440)** en Android **4.4.2**, sin parche ni cambio de firma. Identificador del tweak `cl.revival.reddit`. La interfaz es la de Reddit de 2018.
 
 ## Autores, imágenes y comentarios
 
 Inicio y Popular consultan primero el listado reciente de Arctic Shift, con hasta ocho publicaciones por comunidad. Al mostrar la lista, el lector anticipa la carga del primer hilo que indica tener comentarios. Para completar otras vistas, consulta Arctic Shift por ID público para completar las tarjetas con el autor, la miniatura y la primera imagen de una galería cuando están disponibles. Al abrir el hilo solicita hasta 25 comentarios y organiza las respuestas bajo su comentario padre. La opción viene activada en PLE. Si la primera carga solo muestra el extracto, actualiza la lista o vuelve a abrir el hilo tras unos segundos.
+
+## Historial de búsquedas
+
+El tweak recuerda en el teléfono las últimas 20 búsquedas confirmadas. Escribe `!historial` para consultarlas y `!borrarhistorial` para eliminarlas. Los comandos se procesan localmente. Buscar el nombre de una comunidad combina sus publicaciones públicas con resultados del lector. Al expandir respuestas, el tweak consulta sus identificadores públicos. La foto de un perfil depende de que Reddit entregue su dirección.
 
 ## Versiones anteriores
 
@@ -14,8 +18,8 @@ En cada actualización, mueve los paquetes anteriores a [oldversions](oldversion
 
 1. En los ajustes de Android abre **Aplicaciones → Reddit → Forzar detención**. No borres los datos.
 2. En **PLE → Tweaks** apaga **Reddit Revival** y espera a que aparezca en *Disabled*. Al actualizar la versión anterior encendida, una de las pruebas produjo un error de puerto ocupado.
-3. Toca **Install from file…** y elige el archivo **RedditRevival.ple** del ZIP extraído o el archivo individual **RedditRevival_0.1.11.ple**. Ambos son idénticos. La firma sigue siendo **52d64ebb2d5b4821**. Si ya tienes la clave pública, omite su importación.
-4. Comprueba que aparezca **0.1.11**. Al tocar el nombre, deja la clave opcional vacía y *Prueba sin conexión* apagada. Para la primera prueba deja *Popular* en `aww,Android,technology` y activa *Probar primero la red de Android*. Si cambias ajustes, pulsa **Save**. Vuelve a la lista y activa el tweak.
+3. Toca **Install from file…** y elige el archivo **RedditRevival.ple** del ZIP extraído o el archivo individual **RedditRevival_0.1.12.ple**. Ambos son idénticos. La firma sigue siendo **52d64ebb2d5b4821**. Si ya tienes la clave pública, omite su importación.
+4. Comprueba que aparezca **0.1.12**. Al tocar el nombre, deja la clave opcional vacía y *Prueba sin conexión* apagada. Para la primera prueba deja *Popular* en `aww,Android,technology` y activa *Probar primero la red de Android*. Si cambias ajustes, pulsa **Save**. Vuelve a la lista y activa el tweak.
 5. En el APK original de Reddit 2.26.1, toca **SKIP FOR NOW** si se ofrece y entra en **Popular**. Si ves *Reddit Revival · Descargando*, espera unos segundos y desliza hacia abajo desde el primer elemento. Si la red está lenta, vuelve a intentar el gesto después de un minuto. La aplicación de 2018 requiere actualizar la vista para ver el resultado de la descarga en segundo plano.
 
 Si **System** indica **Root mode** con Magisk, el estado *VPN · Not set up* es normal. Deja el modo actual. El tweak respeta el sistema de red que ya elegiste en PLE. No hay que activar la VPN ni regenerar certificados para instalar la actualización.

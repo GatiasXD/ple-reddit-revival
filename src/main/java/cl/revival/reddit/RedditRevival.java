@@ -39,6 +39,9 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 if(!WEB.equals(h))get(r,h,path);
                 get(r,h,path+".json");
             }
+            for(String suffix:new String[]{"","/",".json","/.json"}){
+                r.get(h,"/api/morechildren"+suffix,this);r.post(h,"/api/morechildren"+suffix,this);
+            }
             for(String p:new String[]{ANON,ANON+"/",ANON+".json"})r.post(h,p,this);
             for(String path:Find.SUGGEST){
                 get(r,h,path);get(r,h,path+".json");
@@ -53,7 +56,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 "/user/{user}/{tab}","/user/{user}/submitted/{sort}"})get(r,h,path);
             r.post(h,CONFIG,this);r.post(h,CONFIG+"/",this);
         }
-        ctx.log().info("Reddit Revival 0.1.11 · lector invitado");
+        ctx.log().info("Reddit Revival 0.1.12 · lector invitado");
     }
     private void get(Router r,String h,String path){
         r.get(h,path,this);
@@ -93,6 +96,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
     @Override public Response handle(Request r){
         String p=clean(r.path());
         try{
+            if(p.equals("/api/morechildren"))return json(moreChildren(r));
             if(Find.suggests(p)&&("POST".equals(r.method())||"GET".equals(r.method()))){
                 String typed=Find.form(r);
                 JSONObject list=Find.communities(typed,knownNames(),null,false);
@@ -358,9 +362,37 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             synchronized(this){JSONObject post=posts.get(name.substring(3));if(post!=null)return Models.list(new JSONArray().put(post),null);}
             return expanded?source.api("/by_id/"+name,"",key):Models.empty();
         }
-        if(expanded&&p.matches("/user/[a-zA-Z0-9_-]{1,32}/((submitted(/(new|hot|top|controversial))?)|comments|about)")){
-            String[] s=p.split("/");
-            return source.api("/user/"+s[2]+"/"+s[3],params(r,after),key);
+        if(p.matches("/user/[a-zA-Z0-9_-]{1,32}/[a-z_]+(/[a-z]+)?")){
+            String[] parts=p.split("/");
+            String user=parts[2],tab=parts[3];
+            if(tab.equals("trophies"))return Models.row("TrophyList",new JSONObject().put("trophies",new JSONArray()));
+            if(tab.equals("top_karma_subreddits"))return new JSONArray();
+            if(expanded&&tab.matches("submitted|comments|about")){
+                try{return source.api("/user/"+user+"/"+tab,params(r,after),key);}catch(Exception unavailable){}
+            }
+            if(tab.equals("about")){
+                try{JSONObject profile=source.publicProfile(user);
+                    if(user.equalsIgnoreCase(profile.getJSONObject("data").optString("name")))return profile;
+                }catch(Exception unavailable){}
+                return Models.row("t2",new JSONObject().put("name",user).put("icon_img","").put("is_employee",false)
+                    .put("subreddit",Models.community("u_"+user,0,"").getJSONObject("data")));
+            }
+            if(!after.isEmpty())return Models.empty();
+            if(tab.equals("comments")){
+                JSONArray found,rows=new JSONArray();
+                try{found=source.archiveQuery("comments","author",user,"");}
+                catch(Exception unavailable){return Models.list(rows,null);}
+                for(int i=0;i<found.length();i++){JSONObject c=found.optJSONObject(i);
+                    if(c!=null&&user.equalsIgnoreCase(c.optString("author"))){JSONObject row=commentRow(c);if(row!=null)rows.put(row);}}
+                return Models.list(rows,null);
+            }
+            if(tab.equals("submitted")||tab.equals("overview")){
+                try{return archivePosts("author",user,"");}catch(Exception unavailable){
+                    JSONArray rows=new JSONArray();synchronized(this){for(JSONObject row:posts.values())
+                        if(user.equalsIgnoreCase(row.getJSONObject("data").optString("author")))rows.put(row);}
+                    return Models.list(rows,null);
+                }
+            }
         }
         return null;
     }
@@ -482,6 +514,62 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         }
         return new JSONArray().put(communities).put(links);
     }
+    private JSONObject moreChildren(Request r)throws Exception{
+        String ids=q(r,"children"),link=q(r,"link_id");
+        if("POST".equals(r.method())&&r.contentLength()<=8192){
+            for(String field:Source.read(r.body(),8192).split("&")){
+                int eq=field.indexOf('=');
+                if(eq<0)continue;
+                String value=URLDecoder.decode(field.substring(eq+1),"UTF-8");
+                if(field.startsWith("children="))ids=value;
+                if(field.startsWith("link_id="))link=value;
+            }
+        }
+        JSONArray things=new JSONArray();
+        if(link.matches("t3_[a-z0-9]+")&&ids.matches("[a-z0-9]+(,[a-z0-9]+){0,99}")){
+            List<String> requested=java.util.Arrays.asList(ids.split(","));
+            long deadline=System.nanoTime()+12000000000L;
+            for(int start=0;start<requested.size()&&System.nanoTime()<deadline;start+=25){
+                List<String> batch=requested.subList(start,Math.min(start+25,requested.size()));
+                JSONArray rows;
+                try{rows=source.archiveQuery("comments","ids",join(batch,","),"");}
+                catch(Exception unavailable){context().log().info("Respuestas adicionales no disponibles");break;}
+                for(int i=0;i<rows.length();i++){
+                    JSONObject c=rows.optJSONObject(i);
+                    if(c==null||!link.equals(c.optString("link_id"))||!batch.contains(c.optString("id")))continue;
+                    JSONObject row=commentRow(c);if(row!=null)things.put(row);
+                }
+            }
+        }
+        return new JSONObject().put("json",new JSONObject().put("errors",new JSONArray()).put("data",new JSONObject().put("things",things)));
+    }
+    private JSONObject commentRow(JSONObject raw)throws Exception{
+        String body=Models.text(raw,"body","");
+        if(body.isEmpty()||body.equals("[removed]")||body.equals("[deleted]")||raw.optBoolean("over_18"))return null;
+        raw.put("name","t1_"+raw.getString("id")).put("body_html",Models.html(body)).put("replies","");
+        Models.def(raw,"author","[deleted]");Models.def(raw,"mod_reports",new JSONArray());Models.def(raw,"user_reports",new JSONArray());
+        return Models.row("t1",raw);
+    }
+    private JSONObject archivePosts(String field,String value,String title)throws Exception{
+        JSONArray received=source.archiveQuery("posts",field,value,title),out=new JSONArray();
+        for(int i=0;i<received.length();i++){
+            JSONObject d=received.optJSONObject(i);
+            if(d==null||!value.equalsIgnoreCase(d.optString(field))||d.isNull("title")||!d.isNull("removed_by_category")||d.optBoolean("over_18")||d.optBoolean("quarantine"))continue;
+            Models.def(d,"name","t3_"+d.getString("id"));Models.fill(d);Models.enrich(d,d);
+            JSONObject row=Models.row("t3",d);remember(row,null);out.put(row);
+        }
+        return Models.list(out,null);
+    }
+    private synchronized JSONArray history(String term)throws Exception{
+        String saved=context().storage().get("search-history");
+        JSONArray old=saved==null?new JSONArray():new JSONArray(saved);
+        if(term.isEmpty())return old;
+        JSONArray latest=new JSONArray().put(term);
+        for(int i=0;i<old.length()&&latest.length()<20;i++)
+            if(!term.equalsIgnoreCase(old.optString(i)))latest.put(old.getString(i));
+        context().storage().put("search-history",latest.toString());
+        return latest;
+    }
     private Object search(Request r,String path,String sub,String key,String after)throws Exception{
         String term=Find.value(q(r,"q"));
         if(term.isEmpty())term=Find.value(q(r,"query"));
@@ -513,6 +601,14 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             JSONObject list=one(card);
             return mixed?combined(term,Models.empty(),list):list;
         }
+        if(term.equalsIgnoreCase("!historial")||term.equalsIgnoreCase("!borrarhistorial")||(term.isEmpty()&&links&&context().storage().get("search-history")!=null)){
+            if(term.equalsIgnoreCase("!borrarhistorial"))context().storage().remove("search-history");
+            JSONArray saved=history("");StringBuilder detail=new StringBuilder();
+            for(int i=0;i<saved.length();i++)detail.append(saved.getString(i)).append("\n");
+            JSONObject result=one(message("rrfind","Historial de búsquedas",saved.length()==0?"Historial vacío":detail.toString()));
+            return mixed?combined(term,Models.empty(),result):result;
+        }
+        if(links&&!term.isEmpty()&&!term.startsWith("!")&&after.isEmpty())history(term);
         if(term.isEmpty()||"user".equals(types))return mixed?new JSONArray().put(Models.empty()).put(Models.empty()):
             community?Find.communities("",knownNames(),null,false):Models.empty();
         if(!links){
@@ -539,9 +635,17 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             catch(Exception unavailable){missing=true;}
             if(!after.isEmpty())return Models.empty();
         }else if(online){
+            if(context().settings().getBoolean("archiveDetails")){
+                String candidate=filter.isEmpty()?term:filter;
+                if(validSub(candidate)){
+                    try{Find.add(items,archivePosts("subreddit",candidate,filter.isEmpty()||named?"":term),filter);}
+                    catch(Exception unavailable){context().log().info("Búsqueda de archivo pendiente");}
+                }
+            }
             String topic=Find.slug(term);
             try{
-                if(named&&!filter.isEmpty()){
+                if(items.size()>=20){context().log().info("Página de búsqueda completa");}
+                else if(named&&!filter.isEmpty()){
                     Find.add(items,preview(filter,"hot",false,"",0,1),filter);
                 }else if(!topic.isEmpty()){
                     JSONObject raw=source.preview(topic,true);

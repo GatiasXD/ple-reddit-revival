@@ -1,6 +1,6 @@
 {
   "formatVersion":1, "id":"cl.revival.reddit", "name":"Reddit Revival",
-  "version":"0.1.11", "author":{"name":"TheLegacy31_07"},
+  "version":"0.1.12", "author":{"name":"TheLegacy31_07"},
   "description":"Lector independiente para Reddit 2.26.1 y rutas de versiones anteriores. Usa el APK original en modo invitado. Si Popular indica que está descargando, espera y desliza hacia abajo. Conserva las vistas públicas de Android, aww y technology durante un máximo de siete días para su consulta. En 2.26.1 pulsa SKIP FOR NOW y entra en Popular. Home muestra una bienvenida fija para invitados. Redlisten recibe las comunidades que consultas y, por defecto, los términos de búsqueda confirmados. Sin clave se ofrecen extractos. La clave personal opcional de Redlisten habilita su API de lectura. La cuenta web queda en el navegador. El APK continúa como invitado, sin votos ni mensajes.",
   "sdkVersion":1, "android":{"minSdk":9,"maxSdk":22},
   "targets":[{"package":"com.reddit.frontpage","versionCodes":{"max":207440}}],
@@ -10,9 +10,11 @@
     {"host":"gateway.reddit.com"},
     {"host":"oauth.reddit.com"},
     {"host":"api.reddit.com"},
-    {"host":"www.reddit.com","paths":["/api/v1/access_token","/api/v1/access_token.json","/r","/comments","/hot.json","/new.json","/top.json","/best.json","/search.json","/search/.json","/api/search_subreddits","/api/search_reddit_names","/api/subreddit_autocomplete","/api/subreddit_autocomplete_v2","/api/search_subreddits.json","/api/search_reddit_names.json","/api/subreddit_autocomplete.json","/api/subreddit_autocomplete_v2.json","/subreddits"]},
+    {"host":"www.reddit.com","paths":["/api/v1/access_token","/api/v1/access_token.json","/r","/comments","/hot.json","/new.json","/top.json","/best.json","/search.json","/search/.json","/api/morechildren","/api/morechildren.json","/user","/api/search_subreddits","/api/search_reddit_names","/api/subreddit_autocomplete","/api/subreddit_autocomplete_v2","/api/search_subreddits.json","/api/search_reddit_names.json","/api/subreddit_autocomplete.json","/api/subreddit_autocomplete_v2.json","/subreddits"]},
     {"host":"i.redd.it","mode":"passthrough"},
     {"host":"external-preview.redd.it","mode":"passthrough"},
+    {"host":"styles.redditmedia.com","mode":"passthrough"},
+    {"host":"styles.reddit.com","mode":"passthrough"},
     {"host":"preview.redd.it","mode":"passthrough"},
     {"host":"a.thumbs.redditmedia.com","mode":"passthrough"},
     {"host":"b.thumbs.redditmedia.com","mode":"passthrough"}
