@@ -1,6 +1,6 @@
 {
   "formatVersion":1, "id":"cl.revival.reddit", "name":"Reddit Revival",
-  "version":"0.1.7", "author":{"name":"TheLegacy31_07"},
+  "version":"0.1.8", "author":{"name":"TheLegacy31_07"},
   "description":"Lector independiente para Reddit 2.26.1 y rutas de versiones anteriores. Usa el APK original en modo invitado. Si Popular indica que está descargando, espera y desliza hacia abajo. Conserva las vistas públicas de Android, Chile y technology durante un máximo de siete días para su consulta. En 2.26.1 pulsa SKIP FOR NOW y entra en Popular. Home muestra una bienvenida fija para invitados. Redlisten recibe las comunidades que consultas y, por defecto, los términos de búsqueda confirmados. Sin clave se ofrecen extractos. La clave personal opcional de Redlisten habilita su API de lectura. La cuenta web queda en el navegador. El APK continúa como invitado, sin votos ni mensajes.",
   "sdkVersion":1, "android":{"minSdk":9,"maxSdk":22},
   "targets":[{"package":"com.reddit.frontpage","versionCodes":{"max":207440}}],
@@ -17,6 +17,7 @@
     {"host":"b.thumbs.redditmedia.com","mode":"passthrough"}
   ],
   "settings":[
+    {"key":"archiveDetails","type":"bool","label":"Cargar autores, imágenes y comentarios","default":true,"description":"Consulta los identificadores públicos de las publicaciones en Arctic Shift. La carga puede requerir actualizar la lista o volver a abrir el hilo."},
     {"key":"webLogin","type":"bool","label":"Iniciar sesión en Reddit web","default":false,"description":"Con el tweak activo, enciende y pulsa Save. Toca la notificación y elige un navegador. La cuenta queda en el navegador. También puedes buscar !login en Reddit. PLE limita los avisos a uno cada diez minutos."},
     {"key":"home","type":"string","label":"Inicio","default":"Android,Chile","maxLength":100,"description":"Hasta tres comunidades, separadas por comas. La primera se carga al abrir. Desliza para ver la siguiente."},
     {"key":"popular","type":"string","label":"Popular","default":"Android,Chile,technology","maxLength":100,"description":"Selección propia de comunidades. Hasta tres, separadas por comas."},

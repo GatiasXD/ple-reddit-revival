@@ -86,16 +86,72 @@ final class Models {
         Matcher m=LINK.matcher(u.getRawPath());
         if(!m.matches())return null;
         String snippet=clip(text(p,"snippet","").trim(),800);
-        String body=(snippet.length()==0?"":snippet+"\n\n")+"Vista previa de Redlisten · El hilo completo requiere una clave opcional.\n\nOriginal: "+u+"\nFuente: "+source;
-        JSONObject item=post(m.group(2),m.group(1),u.getRawPath(),title,body,p.optLong("created_utc",0),
+        JSONObject item=post(m.group(2),m.group(1),u.getRawPath(),title,snippet,p.optLong("created_utc",0),
             p.optInt("score",0),p.optInt("comments",0));
         JSONObject d=item.getJSONObject("data");
         d.put("author",text(p,"author","[no disponible]"));
         String thumb=text(p,"thumbnail","");
         if(thumb.matches("https://(?:[ab]\\.thumbs\\.redditmedia\\.com|preview\\.redd\\.it|i\\.redd\\.it)/[A-Za-z0-9_./?=&%+-]+"))
             d.put("thumbnail",thumb);
-        d.put("selftext_html","<!-- SC_OFF --><div class=\"md\"><p>"+esc(snippet)+"</p><p>Vista previa · <a href=\""+esc(source)+"\">Redlisten</a></p><p><a href=\""+esc(u.toString())+"\">Ver el hilo y comentar en Reddit</a></p><p><a href=\"https://www.reddit.com/r/"+m.group(1)+"/submit/\">Crear publicación en r/"+m.group(1)+"</a></p><p>Para cargar el hilo usa tu clave opcional en PLE.</p></div><!-- SC_ON -->");
         return item;
+    }
+    static void enrich(JSONObject data,JSONObject raw)throws Exception {
+        if(!raw.isNull("removed_by_category")||raw.optBoolean("over_18")||raw.optBoolean("quarantine"))return;
+        data.put("author",text(raw,"author",data.optString("author")));
+        String thumb=text(raw,"thumbnail","").replace("&amp;","&");
+        if(imageUrl(thumb))data.put("thumbnail",thumb);
+        String url=text(raw,"url","").replace("&amp;","&");
+        JSONObject gallery=raw.optJSONObject("gallery_data"),meta=raw.optJSONObject("media_metadata");
+        JSONArray items=gallery==null?null:gallery.optJSONArray("items");
+        if(items!=null&&items.length()>0&&meta!=null&&items.optJSONObject(0)!=null){
+            JSONObject media=meta.optJSONObject(items.getJSONObject(0).optString("media_id"));
+            JSONObject first=media==null?null:media.optJSONObject("s");
+            if(first!=null)url=text(first,"u",url).replace("&amp;","&");
+        }
+        if(imageUrl(url)){
+            data.put("url",url).put("domain",new URI(url).getHost()).put("is_self",false);
+            if(!imageUrl(thumb))data.put("thumbnail",url);
+        }
+        JSONObject preview=raw.optJSONObject("preview");
+        if(preview!=null&&preview.optJSONArray("images")!=null)data.put("preview",preview);
+    }
+    private static boolean imageUrl(String url){
+        try{
+            URI u=new URI(url);
+            return "https".equals(u.getScheme())&&u.getUserInfo()==null&&u.getPort()==-1&&
+                ("i.redd.it".equals(u.getHost())||"preview.redd.it".equals(u.getHost())||
+                 "a.thumbs.redditmedia.com".equals(u.getHost())||"b.thumbs.redditmedia.com".equals(u.getHost()));
+        }catch(Exception invalid){return false;}
+    }
+    static JSONArray archiveThread(JSONObject post,JSONArray comments)throws Exception{
+        JSONArray result=thread(post,null);
+        JSONObject root=result.getJSONObject(1);
+        java.util.Map<String,JSONObject> parents=new java.util.HashMap<String,JSONObject>();
+        String link=post.getJSONObject("data").getString("name");
+        for(int i=0;i<comments.length();i++){
+            JSONObject raw=comments.optJSONObject(i);
+            if(raw==null||!link.equals(raw.optString("link_id"))||!raw.optString("id").matches("[a-z0-9]+"))continue;
+            String body=text(raw,"body","");
+            if(body.isEmpty()||body.equals("[removed]")||body.equals("[deleted]"))continue;
+            JSONObject parent=parents.get(raw.optString("parent_id"));
+            if(parent==null&&!link.equals(raw.optString("parent_id")))continue;
+            JSONObject c=thread(post,new JSONObject().put("text",body).put("author",text(raw,"author","[deleted]")).put("score",raw.optInt("score")))
+                .getJSONObject(1).getJSONObject("data").getJSONArray("children").getJSONObject(0);
+            JSONObject d=c.getJSONObject("data");
+            String id=raw.getString("id");
+            d.put("id",id).put("name","t1_"+id).put("parent_id",raw.getString("parent_id")).put("created_utc",raw.optLong("created_utc"))
+                .put("permalink",post.getJSONObject("data").getString("permalink")+id+"/");
+            JSONObject list=root;
+            if(parent!=null){
+                list=parent.optJSONObject("replies");
+                if(list==null){list=empty();parent.put("replies",list);}
+                d.put("depth",1+parent.optInt("depth"));
+            }
+            JSONObject listing=list.getJSONObject("data");
+            JSONArray children=listing.getJSONArray("children");children.put(c);listing.put("dist",children.length());
+            parents.put("t1_"+id,d);
+        }
+        return result;
     }
     static JSONObject local(String title,String detail,boolean test) throws Exception {
         String id=test?"rrtest":"rrinfo";

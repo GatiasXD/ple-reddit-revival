@@ -254,7 +254,17 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             return Find.communities("",knownNames(),null,false);
         }
         if(id.length()>0){
-            if(!expanded)return cachedThread(id);
+            if(!expanded){
+                JSONObject post;
+                synchronized(this){post=posts.get(id);}
+                if(post!=null&&context().settings().getBoolean("archiveDetails")){
+                    try{
+                        JSONArray rich=Models.archiveThread(post,source.archivedComments(id));
+                        if(rich.getJSONObject(1).getJSONObject("data").getJSONArray("children").length()>0)return rich;
+                    }catch(Exception unavailable){context().log().info("Comentarios de archivo pendientes o sin datos");}
+                }
+                return cachedThread(id);
+            }
             String sort=q(r,"sort");
             return source.api("/comments/"+id,"&depth=3"+(sort.matches("confidence|best|top|hot|new|old")?"&sort="+sort:""),key);
         }
@@ -351,6 +361,16 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 if(map.containsKey(id)&&Models.text(p,"snippet","").length()==0)continue;
                 map.put(id,post);remember(post,Models.comment(p));
             }
+        }
+        if(!map.isEmpty()&&context().settings().getBoolean("archiveDetails")){
+            try{
+                JSONArray details=source.archivedPosts(join(new java.util.ArrayList<String>(map.keySet()),","));
+                for(int i=0;i<details.length();i++){
+                    JSONObject rawPost=details.optJSONObject(i);
+                    JSONObject entry=rawPost==null?null:map.get(rawPost.optString("id"));
+                    if(entry!=null)synchronized(this){Models.enrich(entry.getJSONObject("data"),rawPost);}
+                }
+            }catch(Exception unavailable){context().log().info("Imágenes y autores pendientes o sin datos");}
         }
         JSONArray out=new JSONArray();String last=null;
         for(JSONObject post:map.values()){out.put(post);last=post.getJSONObject("data").getString("name");}

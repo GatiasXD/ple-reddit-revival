@@ -22,7 +22,7 @@ import org.json.JSONObject;
 import org.json.JSONTokener;
 
 final class Source {
-    static final String AGENT="RedditRevival/0.1.6 (PROJECT Legacy reader)";
+    static final String AGENT="RedditRevival/0.1.8 (PROJECT Legacy reader)";
     static final class Failure extends IOException {
         private static final long serialVersionUID=1;
         final int status;
@@ -143,10 +143,10 @@ final class Source {
         synchronized(this){
             if(gen!=generation)throw new IOException("stopped");
             failed.remove(url);
-            if(content.length()<90000){
+            if(content.length()<(url.startsWith(ARCHIVE)?512000:90000)){
                 Entry old=cache.remove(url);
                 if(old!=null)used-=old.data.length();
-                while((used+content.length()>160000||cache.size()>=12)&&!cache.isEmpty()){
+                while((used+content.length()>768000||cache.size()>=12)&&!cache.isEmpty()){
                     String first=cache.keySet().iterator().next();
                     used-=cache.remove(first).data.length();
                 }
@@ -188,7 +188,7 @@ final class Source {
         try{
             int status=resp.statusCode();
             if(status!=200)throw new Failure(status,resp.header("Retry-After"));
-            int max=paid?1048576:98304;
+            int max=paid||url.startsWith(ARCHIVE)?1048576:98304;
             if(resp.contentLength()>max)throw new IOException("size");
             String type=resp.header("Content-Type");
             if(type==null||type.toLowerCase(Locale.US).indexOf("json")<0)throw new IOException("format");
@@ -295,6 +295,15 @@ final class Source {
         }
     }
     static String param(String v) throws Exception { return URLEncoder.encode(v,"UTF-8"); }
+    private static final String ARCHIVE="https://arctic-shift.photon-reddit.com/api/";
+    JSONArray archivedPosts(String ids)throws Exception{
+        if(!ids.matches("[a-zA-Z0-9]{1,18}(,[a-zA-Z0-9]{1,18}){0,19}"))throw new Failure(400);
+        return new JSONObject(load(ARCHIVE+"posts/ids?ids="+ids,null,null,false)).getJSONArray("data");
+    }
+    JSONArray archivedComments(String id)throws Exception{
+        if(!id.matches("[a-zA-Z0-9]{1,18}"))throw new Failure(400);
+        return new JSONObject(load(ARCHIVE+"comments/search?link_id="+id+"&sort=asc&limit=25&fields=id,author,body,score,parent_id,link_id,created_utc",null,null,false)).getJSONArray("data");
+    }
     Object api(String path,String params,String key) throws Exception {
         if(!path.matches("/(?:r/[A-Za-z0-9_+]{1,102}/(?:hot|rising|controversial|new|top|search|about)|comments/[A-Za-z0-9]{1,18}|search|subreddits/search|user/[A-Za-z0-9_-]{1,32}/(?:submitted|comments|about)|api/info|by_id/t3_[A-Za-z0-9]{1,18})"))throw new Failure(400);
         String data=load("https://api.redlisten.com"+path+"?raw_json=1&limit=15"+params,key,null,false);
