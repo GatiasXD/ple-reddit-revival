@@ -570,9 +570,14 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         context().storage().put("search-history",latest.toString());
         return latest;
     }
+    private static String navigationTerm(String term){
+        return term.replaceFirst("(?i)^(?:https://(?:www\\.)?reddit\\.com/|/)(?=(?:r|u|user)/)", "")
+            .replaceFirst("(?i)^user/", "u/").replaceFirst("(?i)^(r/[a-z0-9_]{1,32}|u/[a-z0-9_-]{1,32})/$", "$1");
+    }
     private Object search(Request r,String path,String sub,String key,String after)throws Exception{
         String term=Find.value(q(r,"q"));
         if(term.isEmpty())term=Find.value(q(r,"query"));
+        term=navigationTerm(term);
         String types=q(r,"type");
         if(types.isEmpty())types=q(r,"types");
         boolean community=path.equals("/subreddits/search")||Find.has(types,"sr")||Find.has(types,"subreddit");
@@ -609,6 +614,25 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             return mixed?combined(term,Models.empty(),result):result;
         }
         if(links&&!term.isEmpty()&&!term.startsWith("!")&&after.isEmpty())history(term);
+        if(term.matches("(?i)u/[a-z0-9_-]{1,32}")){
+            String user=term.substring(2);
+            JSONObject results=Models.empty();
+            if(links&&after.isEmpty()){
+                LinkedHashMap<String,JSONObject> matches=new LinkedHashMap<String,JSONObject>();
+                if(online&&context().settings().getBoolean("archiveDetails")){
+                    try{Find.add(matches,archivePosts("author",user,""),"");}
+                    catch(Exception unavailable){context().log().info("Perfil de archivo pendiente");}
+                }
+                synchronized(this){
+                    for(JSONObject post:posts.values()){
+                        JSONObject data=post.getJSONObject("data");
+                        if(user.equalsIgnoreCase(data.optString("author")))matches.put(data.getString("id"),post);
+                    }
+                }
+                results=Find.finish(matches,q(r,"sort"));
+            }
+            return mixed?combined(term,Models.empty(),results):results;
+        }
         if(term.isEmpty()||"user".equals(types))return mixed?new JSONArray().put(Models.empty()).put(Models.empty()):
             community?Find.communities("",knownNames(),null,false):Models.empty();
         if(!links){
