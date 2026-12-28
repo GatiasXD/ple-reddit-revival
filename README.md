@@ -5,6 +5,16 @@ Tweak independiente de solo lectura. Esta edición experimental da prioridad al 
 Link del repositorio para PLE:
 https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 
+## Canal nightly para PLE
+
+La nightly 0.1.13-nightly.1 usa Arctic Shift por defecto. Para probarla, desactiva el tweak estable, importa [RedditRevivalNightly.pub](nightly/RedditRevivalNightly.pub) en **Settings → Trusted signing keys** y comprueba la huella `07a7aad64c5dc6d1`. En **Browse → Add repository** pega:
+
+```
+https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main/nightly
+```
+
+Instala **Reddit Revival Nightly**, actívalo y abre **Popular**. Para volver al canal estable, desactiva primero la nightly.
+
 ## Autores, imágenes y comentarios
 
 Inicio y Popular consultan primero el listado reciente de Arctic Shift, con hasta ocho publicaciones por comunidad. Al mostrar la lista, el lector anticipa la carga del primer hilo que indica tener comentarios. Para completar otras vistas, consulta Arctic Shift por ID público para completar las tarjetas con el autor, la miniatura y la primera imagen de una galería cuando están disponibles. Al abrir el hilo solicita hasta 25 comentarios y organiza las respuestas bajo su comentario padre. La opción viene activada en PLE. Si la primera carga solo muestra el extracto, actualiza la lista o vuelve a abrir el hilo tras unos segundos.
