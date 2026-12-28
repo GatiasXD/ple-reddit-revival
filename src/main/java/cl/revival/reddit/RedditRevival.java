@@ -120,8 +120,25 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             if(p.length()>512||p.contains("..")||p.indexOf('\\')>=0)return fail(400);
             if(isFeed(p))context().log().info("Solicitud de portada recibida");
             Object body=read(r,p);
-            if(!threadId(p).isEmpty()&&body instanceof JSONArray)
-                Models.ensureCommentHtml(((JSONArray)body).getJSONObject(1));
+            if(!threadId(p).isEmpty() && body instanceof JSONArray){
+                // Render on a detached copy because posts can be shared by several cached feeds.
+                JSONArray thread=new JSONArray(body.toString());
+                JSONArray posts=thread.getJSONObject(0).getJSONObject("data").getJSONArray("children");
+                JSONObject comments=thread.getJSONObject(1);
+                Models.ensureCommentHtml(comments);
+                if(posts.length()>0){
+                    JSONObject post=posts.getJSONObject(0).getJSONObject("data");
+                    String sub=post.optString("subreddit");
+                    String id=post.optString("id");
+                    if(validCommunity(sub) && id.matches("[a-z0-9]+") && !"RedditRevival".equalsIgnoreCase(sub)){
+                        String base="https://old.reddit.com/r/"+sub+"/";
+                        appendWebLink(post,"selftext","Comentar en Reddit web",base+"comments/"+id+"/");
+                        appendWebLink(post,"selftext","Publicar en r/"+sub,base+"submit");
+                        addReplyLinks(comments.getJSONObject("data").getJSONArray("children"),id,sub);
+                    }
+                }
+                body=thread;
+            }
             if(isFeed(p))context().log().info(test()?"Lista de prueba local":"Lista de lectura");
             else if(p.contains("/comments/"))context().log().info("Hilo · "+(body!=null?200:404));
             return body==null?fail(404):json(body);
@@ -514,6 +531,34 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         }
         return new JSONArray().put(communities).put(links);
     }
+    private static boolean validCommunity(String sub){
+        return sub.matches("[A-Za-z0-9_]{1,32}");
+    }
+
+    private static void appendWebLink(JSONObject data,String field,String label,String url)throws Exception{
+        String plain=Models.text(data,field,"");
+        String markup=Models.text(data,field+"_html","");
+        if(markup.trim().isEmpty())markup=Models.html(plain);
+        data.put(field,plain+"\n\n["+label+"]("+url+")");
+        data.put(field+"_html",markup+"<p><a href=\""+url+"\">"+label+"</a></p>");
+    }
+
+    private static void addReplyLinks(JSONArray rows,String post,String sub)throws Exception{
+        for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.optJSONObject(i);
+            if(row==null || !"t1".equals(row.optString("kind")))continue;
+            JSONObject comment=row.getJSONObject("data");
+            String id=comment.optString("id");
+            String community=Models.text(comment,"subreddit",sub);
+            if(validCommunity(community) && id.matches("[a-z0-9]+") && !"rrpreview".equals(id)){
+                String root="https://old.reddit.com/r/"+community+"/comments/"+post+"/_/"+id+"/";
+                appendWebLink(comment,"body","Responder en Reddit web",root);
+            }
+            JSONObject replies=comment.optJSONObject("replies");
+            if(replies!=null)addReplyLinks(replies.getJSONObject("data").getJSONArray("children"),post,community);
+        }
+    }
+
     private JSONObject moreChildren(Request r)throws Exception{
         String ids=q(r,"children"),link=q(r,"link_id");
         if("POST".equals(r.method())&&r.contentLength()<=8192){
@@ -541,6 +586,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 }
             }
         }
+        if(things.length()>0)addReplyLinks(things,link.substring(3),"");
         return new JSONObject().put("json",new JSONObject().put("errors",new JSONArray()).put("data",new JSONObject().put("things",things)));
     }
     private JSONObject commentRow(JSONObject raw)throws Exception{
