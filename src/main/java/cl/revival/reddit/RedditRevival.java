@@ -147,7 +147,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             if(isFeed(p)){
                 try{
                     return json(one(Models.local("Reddit Revival · Descargando. Desliza hacia abajo en unos segundos",
-                        "Popular ya llega al lector. Redlisten aún no ha respondido. Vuelve a Popular y desliza hacia abajo para ver las publicaciones. Si sigue igual en un minuto, revisa PLE → Logs o carga las vistas desde el PC.",false)));
+                        "Popular ya llega al lector. La fuente aún no ha respondido. Vuelve a Popular y desliza hacia abajo para ver las publicaciones. Si sigue igual en un minuto, revisa PLE → Logs o carga las vistas desde el PC.",false)));
                 }catch(Exception ignored){}
             }
             return fail(503);
@@ -157,7 +157,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             if(isFeed(p)&&q(r,"after").length()==0){
                 String note=code==429?"La fuente ha alcanzado su límite. Espera antes de actualizar.":
                     (code==401||code==403)?"Revisa tu clave opcional de Redlisten o déjala vacía para usar el modo público.":
-                    code==404?"Redlisten no ofrece una vista de esta comunidad. Prueba Android o aww.":
+                    code==404?"La fuente no ofrece una vista de esta comunidad. Prueba Android o aww.":
                     "No llegó una respuesta válida de Redlisten. Revisa Internet y la fecha del teléfono. Espera unos segundos y desliza hacia abajo. También puedes usar Actualizar_desde_PC.bat.";
 
                 try{return json(one(Models.local("Reddit Revival · Fuente no disponible ("+code+")",note,false)));}catch(Exception ignored){}
@@ -204,10 +204,11 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         return Response.json("{\"access_token\":\"local-reader-only\",\"token_type\":\"bearer\",\"expires_in\":3600,\"scope\":\"read\"}")
             .header("Cache-Control","no-store");
     }
+    private boolean redlisten(){return context().settings().getBoolean("useRedlisten");}
     private void preparePopular(){
-        if(test()||setting("key").length()!=0)return;
+        if(test()||(redlisten()&&!setting("key").isEmpty()))return;
         String sub=communities("popular").get(0);
-        if(context().settings().getBoolean("archiveDetails")){
+        if(!redlisten()||context().settings().getBoolean("archiveDetails")){
             try{source.archiveFeed(sub,true);}catch(Exception pending){}
         }else source.warm(sub);
     }
@@ -274,7 +275,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             return after.length()==0?one(row):Models.empty();
         }
         if(id.equals("rrinfo")||id.equals("rrtest")||id.equals("rrweb")||id.equals("rrfind")||id.equals("rrend"))return cachedThread(id);
-        String key=setting("key");
+        String key=redlisten()?setting("key"):"";
         boolean expanded=key.length()>0;
         if(p.matches("/subreddits/(popular|default|new)")){
             preparePopular();
@@ -284,7 +285,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             if(!expanded){
                 JSONObject post;
                 synchronized(this){post=posts.get(id);}
-                if(post==null&&context().settings().getBoolean("archiveDetails")){
+                if(post==null&&(!redlisten()||context().settings().getBoolean("archiveDetails"))){
                     JSONArray matches=source.archivedPosts(id);
                     for(int i=0;i<matches.length();i++){
                         JSONObject raw=matches.optJSONObject(i);
@@ -317,6 +318,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         }
         if(p.endsWith("/about")&&validSub(sub)){
             if(expanded)return source.api("/r/"+sub+"/about","",key);
+            if(!redlisten())return Models.community(sub,0,"Publicaciones archivadas de r/"+sub);
             JSONObject page;
             try{page=source.preview(sub,false);}
             catch(Source.Pending pending){return Models.community(sub,0,"Reddit Revival · Descargando");}
@@ -341,7 +343,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 if(target==null||target.intValue()>=group.size())return Models.empty();
                 page=target.intValue();
             }
-            if(context().settings().getBoolean("archiveDetails")&&("hot".equals(sort)||"best".equals(sort)||"new".equals(sort))){
+            if(!redlisten()||(context().settings().getBoolean("archiveDetails")&&("hot".equals(sort)||"best".equals(sort)||"new".equals(sort)))){
                 try{
                     JSONArray rows=source.archiveFeed(group.get(page),false);
                     JSONArray out=new JSONArray();
@@ -369,7 +371,8 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                         }
                         return pageList(out,last,pageGroup,page,group.size());
                     }
-                }catch(Exception unavailable){context().log().info("Portada de archivo pendiente; consultando vista pública");}
+                    if(!redlisten())return Models.empty();
+                }catch(Exception unavailable){if(!redlisten())throw unavailable;context().log().info("Portada de archivo pendiente");}
             }
             return preview(group.get(page),sort,false,pageGroup,page,group.size());
         }
@@ -680,6 +683,14 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             catch(Source.Failure failure){pending=failure.status==202;missing=!pending;}
             catch(Exception unavailable){missing=true;}
             if(!after.isEmpty())return Models.empty();
+        }else if(online&&!redlisten()){
+            List<String> scope=communities("popular");
+            if(!filter.isEmpty()){scope.clear();scope.add(filter);}
+            for(String communityName:scope){
+                try{Find.add(items,archivePosts("subreddit",communityName,named?"":term),filter);}
+                catch(Source.Pending loading){pending=true;}
+                catch(Exception unavailable){missing=true;}
+            }
         }else if(online){
             if(context().settings().getBoolean("archiveDetails")){
                 String candidate=filter.isEmpty()?term:filter;
@@ -706,7 +717,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         if(!folded.isEmpty()&&api==null){
             String[] words=folded.split(" ");
             matchCached(items,words,filter);
-            if(items.size()<20){
+            if(redlisten()&&items.size()<20){
                 for(String name:new String[]{"android","aww","technology"}){
                     if(!filter.isEmpty()&&!filter.equalsIgnoreCase(name))continue;
                     if(items.size()>=10)continue;
@@ -720,11 +731,11 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         }
         if(items.isEmpty()&&!online&&filter.isEmpty()){
             JSONObject help=message("rrfind","Sin publicaciones locales para esta búsqueda",
-                "Si deseas buscar en Internet, abre PLE, toca Reddit Revival, activa Buscar en Redlisten y pulsa Save. Las consultas confirmadas se enviarán a ese servicio.");
+                "Si deseas buscar en Internet, abre PLE, toca Reddit Revival, activa Buscar publicaciones en línea y pulsa Save. Las consultas confirmadas se enviarán a la fuente seleccionada.");
             remember(help,null);items.put("rrfind",help);
         }
         if(items.isEmpty()&&(pending||missing)){
-            JSONObject card=message("rrfind",pending?"Buscando en Redlisten · repite la búsqueda en unos segundos":
+            JSONObject card=message("rrfind",pending?"Buscando publicaciones · repite la búsqueda en unos segundos":
                 "Sin resultados locales · no hay vista pública disponible",
                 "Prueba otra palabra o escribe r/Android para abrir una comunidad. Las vistas públicas cubren una parte de Reddit.");
             remember(card,null);items.put("rrfind",card);
