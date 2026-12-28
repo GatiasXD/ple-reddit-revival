@@ -7,11 +7,14 @@ https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 
 ## Twitter Revival para PLE
 
-**Twitter Revival 0.1.0** es un tweak independiente de lectura pública para Twitter 3.2.1, basado en RetroBird R17. Se instala desde un canal separado de este mismo repositorio, sin sustituir Reddit Revival.
+**Twitter Revival 0.1.0** es un tweak independiente de lectura pública para Twitter 3.2.1, basado en RetroBird R17. Aparece junto a Reddit Revival en el catálogo principal y junto a Reddit Revival Nightly en el catálogo nightly: **no es necesario añadir un repositorio nuevo**.
 
 - [Instrucciones de instalación y descargas](twitter/README.md)
-- Repositorio PLE: `https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main/twitter`
-- Clave pública: [TwitterRevival.pub](twitter/TwitterRevival.pub) · huella `a322e95aebe476d3`.
+- Actualiza tu repositorio existente desde **PLE → Browse → Refresh**.
+- Para instalar Twitter, importa [TwitterRevival.pub](twitter/TwitterRevival.pub) · huella `a322e95aebe476d3` si aún no confías en ella.
+- El catálogo principal ahora está firmado por la clave existente [RedditRevivalNightly.pub](nightly/RedditRevivalNightly.pub) · huella `07a7aad64c5dc6d1`. Si ya usas el canal nightly no tienes que volver a importarla. Los paquetes estables de Reddit conservan su propia firma `52d64ebb2d5b4821`; conserva también [RedditRevival.pub](RedditRevival.pub).
+
+El enlace anterior dedicado a Twitter sigue disponible por compatibilidad, pero no se necesita.
 
 ## Canal nightly para PLE
 
@@ -51,7 +54,7 @@ El tweak recuerda en el teléfono las últimas 20 búsquedas confirmadas. Escrib
 
 ## Versiones anteriores
 
-En cada actualización, mueve los paquetes anteriores a [oldversions](oldversions/) y vuelve a firmar el catálogo de PLE con la versión vigente como única entrada.
+En cada actualización, mueve los paquetes anteriores a [oldversions](oldversions/) y vuelve a firmar el catálogo de PLE conservando la versión vigente de cada tweak independiente. No elimines la entrada de Twitter Revival al actualizar Reddit.
 
 ## Actualización desde la 0.1.4 con Magisk
 

@@ -4,16 +4,16 @@ Tweak de lectura pública para Twitter **3.2.1 (158)**, basado en RetroBird R17.
 
 ## Instalar desde PLE
 
-1. Importa [TwitterRevival.pub](TwitterRevival.pub) en PLE → Settings → Trusted signing keys. Comprueba la huella `a322e95aebe476d3`.
-2. En Browse → Add repository, pega:
+1. Importa [TwitterRevival.pub](TwitterRevival.pub) en PLE → Settings → Trusted signing keys si aún no confías en la clave. Comprueba la huella `a322e95aebe476d3`. El catálogo común está firmado por [RedditRevivalNightly.pub](../nightly/RedditRevivalNightly.pub), huella `07a7aad64c5dc6d1`; impórtala solo si aún no está en las claves de confianza.
+2. Si ya tienes Reddit Revival o Reddit Revival Nightly en PLE, entra en Browse → Refresh. Twitter Revival aparece en el mismo catálogo. **No es necesario añadir otro enlace.** Si es tu primera instalación del repositorio, usa el enlace principal:
 
 ```
-https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main/twitter
+https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 ```
 
 3. Instala **Twitter Revival**, activa el tweak y abre Twitter 3.2.1. Si pide iniciar sesión, utiliza solamente `pleguest` / `pleguest`. Es un invitado local, no una cuenta de X. No introduzcas tus credenciales reales.
 
-El canal de Twitter es independiente de los catálogos de Reddit Revival y Reddit Revival Nightly.
+El enlace exclusivo anterior de Twitter queda disponible para quienes ya lo agregaron, pero no es necesario.
 
 ## Descargas
 
