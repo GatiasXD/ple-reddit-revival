@@ -1,14 +1,15 @@
-# Twitter Revival 0.1.1 — Project Legacy Engine (PLE)
+# Twitter Revival 0.1.2 — Project Legacy Engine (PLE)
 Autor: TheLegacy31_07. Basado en los parsers públicos suministrados de RetroBird R17.
 Cliente objetivo: Twitter 3.2.1, paquete `com.twitter.android`, versionCode 158.
 Android objetivo: API 19 (KitKat 4.4.x, incluida la Galaxy Pocket 2 ARMv7) y las versiones compatibles de PLE. No es un APK ni contiene código, recursos o interfaz de Twitter.
 ## Instalación
 1. Instalar el APK de Twitter 3.2.1 que ya tienes. En este desarrollo se analizó el APK **Twitter 3.2.1 patched(1).apk**, que utiliza http://twb.preloading.dev. No hace falta instalar el APK independiente RetroBird R17.
 2. En Project Legacy Engine, Configuración / Settings, añadir una clave de firma de confianza e importar `TwitterRevival_0.1.0.pub`. Identificador: `a322e95aebe476d3`. Es una clave de prueba del tweak, no una clave oficial de PLE ni un certificado CA de red.
-3. En la pantalla principal de PLE, opción instalar desde archivo (Install from file), escoger `TwitterRevival_0.1.1.ple`, verificar el autor/firmante, instalar y activar el tweak. Mantener el motor de PLE iniciado y su configuración de certificado completada.
+3. En la pantalla principal de PLE, opción instalar desde archivo (Install from file), escoger `TwitterRevival_0.1.2.ple`, verificar el autor/firmante, instalar y activar el tweak. Mantener el motor de PLE iniciado y su configuración de certificado completada.
 4. Abrir Twitter. Si pide iniciar sesión, introducir **exclusivamente** usuario **pleguest** y contraseña **pleguest**. Esta identidad de invitado existe solamente dentro del tweak; no corresponde a ninguna cuenta de Twitter/X. No usar credenciales reales. Si había una cuenta guardada, cerrar sesión antes de iniciar el lector local.
 5. Si falla, consultar PLE > Logs y enviar las líneas del tweak y los códigos HTTP. No enviar contraseñas, cookies o tokens.
 ## Inicio de sesión
+La versión 0.1.2 corrige un fallo en el acceso de invitado: el cuerpo de respuesta OAuth sigue codificado por parámetros, pero ahora se entrega como text/plain, MIME aceptado por Twitter 3.2.1. Se comprueba también la consulta xAuth en la URL y la verificación posterior del perfil.
 En PLE, abre Twitter Revival → Settings, activa **Iniciar sesión en Twitter/X (web)** y pulsa Save. Toca el aviso para abrir https://x.com/login en el navegador. El inicio web es oficial, pero la cuenta queda en el navegador y no se vincula al cliente de 2012. No se capturan contraseñas, cookies o tokens de esa sesión. Para repetir el aviso, apaga el ajuste y guarda, luego enciéndelo y guarda; PLE limita la frecuencia de avisos.
 Para el APK de Twitter, el inicio de sesión sigue siendo local: usuario **pleguest**, contraseña **pleguest**. No introduzcas tu cuenta real de X en el cliente antiguo. El SDK de PLE ofrece interruptores, no botones de inicio de sesión personalizados.
 ## Función
@@ -29,7 +30,7 @@ export PLE_SDK_JAR=/path/ple-sdk.jar
 export PLE_SIGNING_KEY=/path/private-signing.key
 ./build.sh
 ```
-El JAR SDK es una dependencia de compilación, no se incluye en classes.dex. La clave privada NO se distribuye en el ZIP fuente. Para firmar con una nueva identidad de desarrollo, ejecutar tools/package.py --generate --key ruta.key --output build/TwitterRevival_0.1.1.ple --pub ruta.pub después de compilar DEX. La clave pública incluida corresponde al binario entregado.
+El JAR SDK es una dependencia de compilación, no se incluye en classes.dex. La clave privada NO se distribuye en el ZIP fuente. Para firmar con una nueva identidad de desarrollo, ejecutar tools/package.py --generate --key ruta.key --output build/TwitterRevival_0.1.2.ple --pub ruta.pub después de compilar DEX. La clave pública incluida corresponde al binario entregado.
 ## Verificación
 - Compilación Java 7 y D8 min-api 19, formato DEX 035.
 - Manifest validado con el JSON Schema del proyecto PLE; CHECKSUMS y firma Ed25519 verificados.

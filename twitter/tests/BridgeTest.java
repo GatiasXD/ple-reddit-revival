@@ -16,11 +16,11 @@ public final class BridgeTest {
     static JSONObject status(String id,String text)throws Exception{return LegacyJson.obj("type","status","id",id,"author",author(),"text",text,"created_timestamp",1730000000,"media",LegacyJson.obj("photos",new JSONArray().put(LegacyJson.obj("url","https://pbs.twimg.com/media/aa.jpg")),"videos",new JSONArray().put(LegacyJson.obj("thumbnail_url","https://pbs.twimg.com/ext_tw_video_thumb/1/a.jpg","formats",new JSONArray().put(LegacyJson.obj("url","https://video.twimg.com/ext_tw_video/1/a.mp4","codec","h264","container","mp4","width",360,"height",240))))));}
     static JSONObject linka(String id,String handle,String name,String body)throws Exception{return LegacyJson.obj("unique_id",id,"account_id",handle,"username",name,"text_post",body,"original_url","https://x.com/"+handle+"/status/"+id,"avatar_url","https://pbs.twimg.com/profile_images/42/a.jpg","published_at",1730000000000L,"media",LegacyJson.obj("media_url","https://pbs.twimg.com/media/aa.jpg","media_type","image"));}
     static class Req implements Request {
-        final String path,method;final Map<String,String> q=new HashMap<String,String>();String body="",auth="";
+        final String path,method;final Map<String,String> q=new HashMap<String,String>();String body="",auth="",rawQuery="";
         Req(String method,String path){this.method=method;this.path=path;}
         Req param(String k,String v){q.put(k,v);return this;}
         public String method(){return method;}public String host(){return TwitterRevival.PATCHED;}public String scheme(){return "http";}
-        public String path(){return path;}public String rawQuery(){return "";}
+        public String path(){return path;}public String rawQuery(){return rawQuery;}
         public String queryParam(String n){return q.get(n);}public List<String> queryParams(String n){return q.containsKey(n)?Collections.singletonList(q.get(n)):Collections.<String>emptyList();}
         public String pathParam(String n){return path.substring(path.lastIndexOf('/')+1);}
         public String header(String n){return "Authorization".equals(n)?auth:null;}
@@ -85,8 +85,21 @@ public final class BridgeTest {
         Req bad=new Req("POST","/oauth/access_token").param("x_auth_username","other").param("x_auth_password","password");
         check(t.handle(bad).statusCode()==401&&calls.isEmpty(),"real credential rejected");
         Req login=new Req("POST","/oauth/access_token");login.body="x_auth_username=pleguest&x_auth_password=pleguest";
-        check(text(t.handle(login)).contains("ple-local-guest")&&calls.isEmpty(),"local session");
-        check(new JSONObject(text(t.handle(new Req("GET","/1/account/verify_credentials.json")))).getString("screen_name").equals("pleguest"),"guest profile");
+        Response token=t.handle(login);
+        String mime="";for(String[] h:token.headerList())if(h[0].equalsIgnoreCase("Content-Type"))mime=h[1];
+        // The APK's network/c whitelists text/plain, NOT application/x-www-form-urlencoded.
+        check(token.statusCode()==200&&mime.startsWith("text/plain")&&token.contentLength()>0,"legacy OAuth response MIME/framing");
+        check(text(token).contains("oauth_token=ple-local-guest&oauth_token_secret=ple-local-only")&&calls.isEmpty(),"local session");
+        Req actualQuery=new Req("POST","/oauth/access_token");actualQuery.rawQuery="x_auth_mode=client_auth&x_auth_password=pleguest&x_auth_username=pleguest";
+        check(text(t.handle(actualQuery)).contains("ple-local-guest")&&calls.isEmpty(),"legacy xAuth URL query");
+        Req conflict=new Req("POST","/oauth/access_token").param("x_auth_username","other").param("x_auth_password","pleguest");
+        conflict.rawQuery="x_auth_username=pleguest&x_auth_password=pleguest";
+        check(t.handle(conflict).statusCode()==400&&calls.isEmpty(),"reject conflicting local credentials");
+        Req verify=new Req("GET","/1/account/verify_credentials.json");verify.auth="OAuth oauth_token=\"ple-local-guest\"";
+        JSONObject guest=new JSONObject(text(t.handle(verify)));
+        check(guest.getString("screen_name").equals("pleguest")&&guest.getLong("id")==LegacyJson.GUEST_ID,"guest profile verified after local OAuth");
+        Req denied=new Req("GET","/1/account/verify_credentials.json");denied.auth="OAuth oauth_token=\"real-token\"";
+        check(t.handle(denied).statusCode()==401&&calls.isEmpty(),"foreign token rejected");
         Req write=new Req("POST","/1/statuses/update.json");check(t.handle(write).statusCode()==403&&calls.isEmpty(),"write denied");
         JSONArray home=new JSONArray(text(t.handle(new Req("GET","/1/statuses/home_timeline.json"))));check(home.length()>=2,"dynamic home");
         long max=home.getJSONObject(1).getLong("id");
@@ -103,6 +116,6 @@ public final class BridgeTest {
         JSONArray related=new JSONArray(text(t.handle(new Req("GET","/1/related_results/show/"+POST+".json"))));check(related.getJSONObject(0).getJSONArray("results").getJSONObject(0).getJSONObject("value").getString("id_str").equals(REPLY),"legacy replies wrapper");
         TwitterRevival restart=new TwitterRevival();restart.onLoad(new Ctx(){@Override public KeyValueStore storage(){return c.storage();}});check(restart.handle(new Req("GET",picture)).statusCode()==200,"persistent image mapping");
         check(TwitterRevival.allowed("https://127.0.0.1/admin",false).isEmpty(),"media allowlist");
-        System.out.println("PASS: "+c.routes.size()+" routes, official web notification with opt-in/retry, local-only guest, home and max_id, text search, avatars, images, profile, timeline, status, MP4, replies, persisted media, rejected unsafe URLs.");
+        System.out.println("PASS: "+c.routes.size()+" routes, official web notification with opt-in/retry, legacy OAuth MIME/query/verification, local-only guest, home and max_id, text search, avatars, images, profile, timeline, status, MP4, replies, persisted media, rejected unsafe URLs.");
     }
 }

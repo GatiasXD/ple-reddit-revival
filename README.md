@@ -7,6 +7,8 @@ https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 
 ## Twitter Revival para PLE
 
+**Actualización 0.1.2 (invitado local):** [descargar el paquete](twitter/packages/cl.revival.twitter-0.1.2.ple) e instalar desde archivo en PLE, conservando la clave de Twitter. Corrige el tipo de respuesta OAuth que rechazaba Twitter 3.2.1 y la comprobación del invitado. Los catálogos compartidos siguen ofreciendo 0.1.1 hasta que se recupere su clave de firma; la instalación manual no requiere añadir ningún repositorio.
+
 **Twitter Revival 0.1.1** es un tweak independiente de lectura pública para Twitter 3.2.1, basado en RetroBird R17. Aparece junto a Reddit Revival en el catálogo principal y junto a Reddit Revival Nightly en el catálogo nightly: **no es necesario añadir un repositorio nuevo**.
 
 - [Instrucciones de instalación y descargas](twitter/README.md)

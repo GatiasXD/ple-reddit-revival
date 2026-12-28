@@ -49,7 +49,7 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
                 if(!path.startsWith("/ple-twitter/"))c.router().post(host,path,this);
             }
         }
-        ctx.log().info("Twitter Revival 0.1.1 · lector público local · sin cuenta X");
+        ctx.log().info("Twitter Revival 0.1.2 · lector público local · sin cuenta X");
     }
     @Override public void onEnable(){
         ctx.log().info("Invitado local: usuario pleguest; contraseña pleguest. Nunca usar credenciales de Twitter en el APK antiguo.");
@@ -259,22 +259,48 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
             resp.header("Accept-Ranges","bytes");handoff=true;return resp;
         }finally{if(!handoff)up.close();}
     }
-    private Response login(Request r)throws Exception{
-        // A dedicated local account only. Values from real accounts are rejected and never forwarded.
-        // Tokens have no validity at Twitter or any other external service.
-        if(!"POST".equals(r.method()))return error(405,"Use local guest sign-in.");
-        String user=query(r,"x_auth_username"),pass=query(r,"x_auth_password");
-        if(user.length()==0||pass.length()==0){
-            if(r.contentLength()>4096)return error(400,"Local guest only.");
-            String raw=r.bodyAsString();
-            if(raw!=null&&raw.length()<=4096)for(String field:raw.split("&")){
-                int i=field.indexOf('=');if(i<0)continue;String key=URLDecoder.decode(field.substring(0,i),"UTF-8");
-                if("x_auth_username".equals(key))user=URLDecoder.decode(field.substring(i+1),"UTF-8");
-                if("x_auth_password".equals(key))pass=URLDecoder.decode(field.substring(i+1),"UTF-8");
-            }
+    /** Accept only the dedicated local guest pair; the query/body is never forwarded or logged. */
+    private static void localForm(Map<String,String> fields,String raw)throws Exception{
+        if(raw==null||raw.length()==0)return;
+        if(raw.length()>4096)throw new IOException("Local form too large.");
+        if(raw.startsWith("?"))raw=raw.substring(1);
+        for(String field:raw.split("&")){
+            int i=field.indexOf('=');if(i<=0)continue;
+            String key=URLDecoder.decode(field.substring(0,i),"UTF-8");
+            if(!key.equals("x_auth_username")&&!key.equals("x_auth_password"))continue;
+            String v=URLDecoder.decode(field.substring(i+1),"UTF-8");
+            String prev=fields.get(key);
+            if(prev!=null&&!prev.equals(v))throw new IOException("Conflicting local fields.");
+            fields.put(key,v);
         }
-        if(!LegacyJson.GUEST.equals(user)||!LegacyJson.GUEST.equals(pass))return error(401,"Local reader only. Use pleguest / pleguest, never your Twitter account.");
-        return Response.bytes(200,"application/x-www-form-urlencoded; charset=utf-8",("oauth_token=ple-local-guest&oauth_token_secret=ple-local-only&user_id="+LegacyJson.GUEST_ID+"&screen_name=pleguest").getBytes("UTF-8")).header("Cache-Control","no-store");
+    }
+    private Response login(Request r)throws Exception{
+        if(!"POST".equals(r.method()))return error(405,"Use local guest sign-in.");
+        Map<String,String> fields=new HashMap<String,String>();
+        try{
+            String user=query(r,"x_auth_username"),pass=query(r,"x_auth_password");
+            if(user.length()>0)fields.put("x_auth_username",user);
+            if(pass.length()>0)fields.put("x_auth_password",pass);
+            localForm(fields,r.rawQuery());
+            if(!fields.containsKey("x_auth_username")||!fields.containsKey("x_auth_password")){
+                if(r.contentLength()>4096)return error(400,"Local guest only.");
+                InputStream body=r.body();
+                if(body!=null)try{localForm(fields,new String(PublicSource.readBounded(body,4096),"UTF-8"));}finally{body.close();}
+            }
+        }catch(Exception malformed){
+            ctx.log().warn("Invitado local: formulario no válido. No se enviaron datos al proveedor.");
+            return error(400,"Invalid local guest sign-in.");
+        }
+        if(!LegacyJson.GUEST.equals(fields.get("x_auth_username"))||!LegacyJson.GUEST.equals(fields.get("x_auth_password"))){
+            ctx.log().warn("Invitado local: credenciales locales no coinciden. Usa pleguest / pleguest.");
+            return error(401,"Local reader only. Use pleguest / pleguest, never your Twitter account.");
+        }
+        // The client parses a URL-encoded response body, but its HTTP layer from 2012 rejects
+        // application/x-www-form-urlencoded as a RESPONSE content type (network/c, MIME whitelist).
+        // text/plain is accepted by that layer and then consumed by the OAuth parameter parser.
+        ctx.log().info("Invitado local: token local emitido con MIME text/plain compatible con Twitter 3.2.1.");
+        return Response.text("oauth_token=ple-local-guest&oauth_token_secret=ple-local-only&user_id="+LegacyJson.GUEST_ID+"&screen_name=pleguest")
+                .header("Cache-Control","no-store");
     }
     private Response dispatch(Request r)throws Exception{
         String p=r.path();LegacyJson.Names n=resolver(r);
@@ -288,6 +314,7 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
         if(p.equals("/1/account/verify_credentials.json")){
             String auth=s(r.header("Authorization"));
             if(auth.contains("oauth_token=")&&!auth.contains("ple-local-guest"))return error(401,"Sign out and use the local guest account.");
+            ctx.log().info("Invitado local: verify_credentials completado.");
             return json(LegacyJson.guest(n));
         }
         if(p.equals("/1/account/settings.json"))return json(LegacyJson.obj("screen_name",LegacyJson.GUEST,"language","es","protected",false,"discoverable_by_email",false,"geo_enabled",false,"trend_location",new JSONArray()));

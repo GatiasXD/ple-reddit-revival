@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "id": "cl.revival.twitter",
   "name": "Twitter Revival",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": {
     "name": "TheLegacy31_07"
   },
-  "description": "Puente de lectura pública para Twitter 3.2.1 basado en RetroBird R17. Inicio por temas, búsqueda por texto, perfiles, publicaciones y respuestas; imágenes mediante TLS de PLE. Invitado local sin cuenta X. Acceso opcional al inicio de sesión oficial de X en el navegador; no vincula una cuenta al lector. Compatible en pruebas con el APK preloading suministrado.",
+  "description": "Puente de lectura pública para Twitter 3.2.1 basado en RetroBird R17. Inicio por temas, búsqueda por texto, perfiles, publicaciones y respuestas; imágenes mediante TLS de PLE. Invitado local sin cuenta X, con respuesta de autenticación compatible con el cliente 3.2.1. Acceso opcional al inicio de sesión oficial de X en el navegador; no vincula una cuenta al lector. Compatible en pruebas con el APK preloading suministrado.",
   "sdkVersion": 1,
   "android": {
     "minSdk": 19
