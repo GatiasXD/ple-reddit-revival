@@ -37,6 +37,7 @@ public final class BridgeTest {
     }
     static class Ctx implements TweakContext {
         final Map<String,String> storageMap=new HashMap<String,String>();final Set<String> routes=new HashSet<String>();
+        boolean requestWebLogin=false,allowNotification=true; int notices=0,attempts=0; String noticeUrl="";
         public Router router(){return new Router(){
             public void get(String h,String p,Handler a){route("GET",h,p,a);}public void post(String h,String p,Handler a){route("POST",h,p,a);}
             public void put(String h,String p,Handler a){route("PUT",h,p,a);}public void delete(String h,String p,Handler a){route("DELETE",h,p,a);}
@@ -45,7 +46,7 @@ public final class BridgeTest {
                 check(p.matches("/(1|i|oauth|mobile_client_api|ple-twitter)/.*")||p.equals("/scribe"),"route scope "+p);
             }
         };}
-        public Settings settings(){return new Settings(){public String getString(String k){return "";}public boolean getBoolean(String k){return false;}public long getLong(String k){return 0;}public boolean isSet(String k){return true;}};}
+        public Settings settings(){return new Settings(){public String getString(String k){return "";}public boolean getBoolean(String k){return "webLogin".equals(k)&&requestWebLogin;}public long getLong(String k){return 0;}public boolean isSet(String k){return true;}};}
         public KeyValueStore storage(){return new KeyValueStore(){public String get(String k){return storageMap.get(k);}public void put(String k,String v){storageMap.put(k,v);}public void remove(String k){storageMap.remove(k);}public Set<String> keys(){return storageMap.keySet();}};}
         public Logger log(){return new Logger(){public void debug(String m){}public void info(String m){}public void warn(String m){}public void warn(String m,Throwable t){}public void error(String m){}public void error(String m,Throwable t){}};}
         public UpstreamClient upstream(){return new UpstreamClient(){public UpstreamResponse execute(UpstreamRequest r)throws IOException{
@@ -67,13 +68,20 @@ public final class BridgeTest {
             }catch(Exception e){throw new IOException(e.toString());}
         }};}
         public java.io.File dataDir(){return new java.io.File(".");}public int deviceSdkInt(){return 19;}public boolean isFeatureEnabled(String f){return true;}public RootAccess root(String f){return null;}
-        public void observePassthrough(String h,PassthroughObserver o){}public boolean notifyUser(String t,String s,String u){return false;}public void handleRawStream(String h,RawStreamHandler a){}public String installedPackagePath(String p){return null;}
+        public void observePassthrough(String h,PassthroughObserver o){}public boolean notifyUser(String t,String s,String u){attempts++;if(!allowNotification)return false;notices++;noticeUrl=u;return true;}public void handleRawStream(String h,RawStreamHandler a){}public String installedPackagePath(String p){return null;}
     }
     static String text(Response r)throws Exception{
         if(r.body()==null)return "";try{return new String(PublicSource.readBounded(r.body(),2000000),"UTF-8");}finally{r.body().close();}
     }
     public static void main(String[] args)throws Exception{
         final Ctx c=new Ctx();TwitterRevival t=new TwitterRevival();t.onLoad(c);check(c.routes.size()>100,"missing routes");
+        t.onEnable();check(c.notices==0,"no unsolicited web login");
+        c.requestWebLogin=true;t.onEnable();check(c.notices==1&&c.noticeUrl.equals("https://x.com/login")&&calls.isEmpty(),"official web login notification");
+        t.onEnable();check(c.notices==1,"do not repeat on service restart");
+        c.requestWebLogin=false;t.onEnable();check(c.storage().get(TwitterRevival.WEB_NOTICE)==null,"reset notice after turning off");
+        c.requestWebLogin=true;c.allowNotification=false;t.onEnable();check(c.notices==1&&c.storage().get(TwitterRevival.WEB_NOTICE)==null,"failed notification can be retried");
+        c.allowNotification=true;t.onEnable();check(c.notices==2&&calls.isEmpty(),"retry after notification available");
+        c.requestWebLogin=false;t.onEnable();
         Req bad=new Req("POST","/oauth/access_token").param("x_auth_username","other").param("x_auth_password","password");
         check(t.handle(bad).statusCode()==401&&calls.isEmpty(),"real credential rejected");
         Req login=new Req("POST","/oauth/access_token");login.body="x_auth_username=pleguest&x_auth_password=pleguest";
@@ -95,6 +103,6 @@ public final class BridgeTest {
         JSONArray related=new JSONArray(text(t.handle(new Req("GET","/1/related_results/show/"+POST+".json"))));check(related.getJSONObject(0).getJSONArray("results").getJSONObject(0).getJSONObject("value").getString("id_str").equals(REPLY),"legacy replies wrapper");
         TwitterRevival restart=new TwitterRevival();restart.onLoad(new Ctx(){@Override public KeyValueStore storage(){return c.storage();}});check(restart.handle(new Req("GET",picture)).statusCode()==200,"persistent image mapping");
         check(TwitterRevival.allowed("https://127.0.0.1/admin",false).isEmpty(),"media allowlist");
-        System.out.println("PASS: "+c.routes.size()+" routes, local-only guest, home and max_id, text search, avatars, images, profile, timeline, status, MP4, replies, persisted media, rejected unsafe URLs.");
+        System.out.println("PASS: "+c.routes.size()+" routes, official web notification with opt-in/retry, local-only guest, home and max_id, text search, avatars, images, profile, timeline, status, MP4, replies, persisted media, rejected unsafe URLs.");
     }
 }

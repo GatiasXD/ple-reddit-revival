@@ -10,6 +10,8 @@ import org.json.*;
 /** A protocol translation tweak, not an Android Activity or replacement APK. */
 public final class TwitterRevival extends AbstractTweak implements Handler {
     static final String PATCHED="twb.preloading.dev";
+    static final String X_WEB_LOGIN="https://x.com/login";
+    static final String WEB_NOTICE="web-login-notice";
     static final String[] HOSTS={PATCHED,"api.twitter.com"};
     private TweakContext ctx;private PublicSource source;
     private final LinkedHashMap<String,TweetItem> posts=lru(700);
@@ -47,9 +49,24 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
                 if(!path.startsWith("/ple-twitter/"))c.router().post(host,path,this);
             }
         }
-        ctx.log().info("Twitter Revival 0.1.0 · lector público local · sin cuenta X");
+        ctx.log().info("Twitter Revival 0.1.1 · lector público local · sin cuenta X");
     }
-    @Override public void onEnable(){ctx.log().info("Invitado local: usuario pleguest; contraseña pleguest. Nunca usar credenciales de Twitter.");}
+    @Override public void onEnable(){
+        ctx.log().info("Invitado local: usuario pleguest; contraseña pleguest. Nunca usar credenciales de Twitter en el APK antiguo.");
+        // The PLE 1 manager reloads enabled tweaks after Save. A deliberate on/off setting is the
+        // supported way to request one notification; never intercept X browser credentials or cookies.
+        try{
+            if(!ctx.settings().getBoolean("webLogin")){
+                if(ctx.storage().get(WEB_NOTICE)!=null)ctx.storage().remove(WEB_NOTICE);
+            }else if(ctx.storage().get(WEB_NOTICE)==null){
+                if(ctx.notifyUser("Iniciar sesión en Twitter/X (web)",
+                        "Abre x.com en el navegador. La cuenta web no se vincula al lector invitado.",X_WEB_LOGIN)){
+                    ctx.storage().put(WEB_NOTICE,"1");
+                    ctx.log().info("Acceso web solicitado; toca la notificación. El APK sigue en modo invitado.");
+                }else ctx.log().warn("No se pudo mostrar el acceso web. Revisa las notificaciones de PLE y vuelve a intentarlo.");
+            }
+        }catch(RuntimeException unavailable){ctx.log().warn("Acceso al inicio web no disponible en esta versión de PLE.");}
+    }
     @Override public Response handle(Request r){
         try{
             Response response=dispatch(r);

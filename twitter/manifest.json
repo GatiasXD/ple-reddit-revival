@@ -1,18 +1,81 @@
 {
-  "formatVersion":1,
-  "id":"cl.revival.twitter",
-  "name":"Twitter Revival",
-  "version":"0.1.0",
-  "author":{"name":"TheLegacy31_07"},
-  "description":"Puente de lectura pública para Twitter 3.2.1 basado en RetroBird R17. Inicio por temas, búsqueda por texto, perfiles, publicaciones y respuestas; imágenes mediante TLS de PLE. Invitado local sin cuenta X. Compatible en pruebas con el APK preloading suministrado.",
-  "sdkVersion":1,
-  "android":{"minSdk":19},
-  "targets":[{"package":"com.twitter.android","versionCodes":{"min":158,"max":158}}],
-  "entryPoint":"cl.revival.twitter.TwitterRevival",
-  "requires":["ca_trust"],
-  "intercept":[
-    {"host":"twb.preloading.dev","schemes":["http","https"],"paths":["/1/","/i/","/oauth/","/mobile_client_api/","/ple-twitter/","/scribe"],"apps":["com.twitter.android"]},
-    {"host":"api.twitter.com","schemes":["http","https"],"paths":["/1/","/i/","/oauth/","/mobile_client_api/","/ple-twitter/","/scribe"],"apps":["com.twitter.android"]}
+  "formatVersion": 1,
+  "id": "cl.revival.twitter",
+  "name": "Twitter Revival",
+  "version": "0.1.1",
+  "author": {
+    "name": "TheLegacy31_07"
+  },
+  "description": "Puente de lectura pública para Twitter 3.2.1 basado en RetroBird R17. Inicio por temas, búsqueda por texto, perfiles, publicaciones y respuestas; imágenes mediante TLS de PLE. Invitado local sin cuenta X. Acceso opcional al inicio de sesión oficial de X en el navegador; no vincula una cuenta al lector. Compatible en pruebas con el APK preloading suministrado.",
+  "sdkVersion": 1,
+  "android": {
+    "minSdk": 19
+  },
+  "targets": [
+    {
+      "package": "com.twitter.android",
+      "versionCodes": {
+        "min": 158,
+        "max": 158
+      }
+    }
   ],
-  "settings":[{"key":"rssFallback","type":"bool","label":"Búsqueda RSS pública de respaldo","default":true,"description":"Usa la búsqueda global de Nitter cuando el proveedor principal devuelve pocos resultados."}]
+  "entryPoint": "cl.revival.twitter.TwitterRevival",
+  "requires": [
+    "ca_trust"
+  ],
+  "intercept": [
+    {
+      "host": "twb.preloading.dev",
+      "schemes": [
+        "http",
+        "https"
+      ],
+      "paths": [
+        "/1/",
+        "/i/",
+        "/oauth/",
+        "/mobile_client_api/",
+        "/ple-twitter/",
+        "/scribe"
+      ],
+      "apps": [
+        "com.twitter.android"
+      ]
+    },
+    {
+      "host": "api.twitter.com",
+      "schemes": [
+        "http",
+        "https"
+      ],
+      "paths": [
+        "/1/",
+        "/i/",
+        "/oauth/",
+        "/mobile_client_api/",
+        "/ple-twitter/",
+        "/scribe"
+      ],
+      "apps": [
+        "com.twitter.android"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "webLogin",
+      "type": "bool",
+      "label": "Iniciar sesión en Twitter/X (web)",
+      "default": false,
+      "description": "Activa y pulsa Guardar. Toca la notificación para abrir x.com/login en el navegador. Esa sesión queda en el navegador. Para usar el lector nativo, entra con usuario pleguest y contraseña pleguest. No introduzcas tu cuenta real en el APK antiguo."
+    },
+    {
+      "key": "rssFallback",
+      "type": "bool",
+      "label": "Búsqueda RSS pública de respaldo",
+      "default": true,
+      "description": "Usa la búsqueda global de Nitter cuando el proveedor principal devuelve pocos resultados."
+    }
+  ]
 }

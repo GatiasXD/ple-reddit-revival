@@ -1,4 +1,4 @@
-# Twitter Revival 0.1.0 para PROJECT:Legacy
+# Twitter Revival 0.1.1 para PROJECT:Legacy
 
 Tweak de lectura pública para Twitter **3.2.1 (158)**, basado en RetroBird R17. Versión inicial de prueba para Android KitKat (API 19) y las versiones de Android compatibles con PLE. No es un APK ni contiene el cliente original de Twitter.
 
@@ -15,10 +15,16 @@ https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 
 El enlace exclusivo anterior de Twitter queda disponible para quienes ya lo agregaron, pero no es necesario.
 
+## Inicio de sesión en la versión 0.1.1
+
+- En PLE, abre Twitter Revival → Settings, activa **Iniciar sesión en Twitter/X (web)**, pulsa **Save** y toca la notificación. Abre el sitio oficial https://x.com/login en el navegador elegido. La sesión real de X permanece en el navegador; el tweak no la captura ni autentica la app antigua.
+- Para entrar en Twitter 3.2.1, usa el invitado local con usuario y contraseña **pleguest**. No uses credenciales reales en el APK.
+- PLE no ofrece botones de inicio de sesión personalizados en su SDK; este ajuste utiliza el interruptor y Guardar. Si deseas volver a abrir el acceso web, desactiva el interruptor, guarda, actívalo y guarda; PLE limita la frecuencia de notificaciones.
+
 ## Descargas
 
-- [Paquete PLE 0.1.0](packages/cl.revival.twitter-0.1.0.ple)
-- [Código fuente y documentación de compilación](source/TwitterRevival_0.1.0_Source.zip)
+- [Paquete PLE 0.1.1](packages/cl.revival.twitter-0.1.1.ple)
+- [Código fuente y documentación de compilación](source/TwitterRevival_0.1.1_Source.zip)
 - [Clave pública del canal](TwitterRevival.pub)
 
 ## Funciones y límites

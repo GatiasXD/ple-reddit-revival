@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "name": "Reddit Revival",
-  "generated": "2026-12-28T18:07:11Z",
+  "generated": "2026-12-28T18:26:06Z",
   "packages": [
     {
       "manifest": {
@@ -166,11 +166,11 @@
         "formatVersion": 1,
         "id": "cl.revival.twitter",
         "name": "Twitter Revival",
-        "version": "0.1.0",
+        "version": "0.1.1",
         "author": {
           "name": "TheLegacy31_07"
         },
-        "description": "Puente de lectura pública para Twitter 3.2.1 basado en RetroBird R17. Inicio por temas, búsqueda por texto, perfiles, publicaciones y respuestas; imágenes mediante TLS de PLE. Invitado local sin cuenta X. Compatible en pruebas con el APK preloading suministrado.",
+        "description": "Puente de lectura pública para Twitter 3.2.1 basado en RetroBird R17. Inicio por temas, búsqueda por texto, perfiles, publicaciones y respuestas; imágenes mediante TLS de PLE. Invitado local sin cuenta X. Acceso opcional al inicio de sesión oficial de X en el navegador; no vincula una cuenta al lector. Compatible en pruebas con el APK preloading suministrado.",
         "sdkVersion": 1,
         "android": {
           "minSdk": 19
@@ -228,6 +228,13 @@
         ],
         "settings": [
           {
+            "key": "webLogin",
+            "type": "bool",
+            "label": "Iniciar sesión en Twitter/X (web)",
+            "default": false,
+            "description": "Activa y pulsa Guardar. Toca la notificación para abrir x.com/login en el navegador. Esa sesión queda en el navegador. Para usar el lector nativo, entra con usuario pleguest y contraseña pleguest. No introduzcas tu cuenta real en el APK antiguo."
+          },
+          {
             "key": "rssFallback",
             "type": "bool",
             "label": "Búsqueda RSS pública de respaldo",
@@ -236,9 +243,9 @@
           }
         ]
       },
-      "url": "twitter/packages/cl.revival.twitter-0.1.0.ple",
-      "size": 33926,
-      "sha256": "99c798173ab7bc95a1d1364d61999a3a4225d90e96e257bdfb6320781b5296bd"
+      "url": "twitter/packages/cl.revival.twitter-0.1.1.ple",
+      "size": 34598,
+      "sha256": "91cb098ddb29f4b77c992fccda8c442814aac840031093d8c0aff83d9a8b2e60"
     }
   ]
 }

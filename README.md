@@ -7,9 +7,10 @@ https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 
 ## Twitter Revival para PLE
 
-**Twitter Revival 0.1.0** es un tweak independiente de lectura pública para Twitter 3.2.1, basado en RetroBird R17. Aparece junto a Reddit Revival en el catálogo principal y junto a Reddit Revival Nightly en el catálogo nightly: **no es necesario añadir un repositorio nuevo**.
+**Twitter Revival 0.1.1** es un tweak independiente de lectura pública para Twitter 3.2.1, basado en RetroBird R17. Aparece junto a Reddit Revival en el catálogo principal y junto a Reddit Revival Nightly en el catálogo nightly: **no es necesario añadir un repositorio nuevo**.
 
 - [Instrucciones de instalación y descargas](twitter/README.md)
+- Nuevo apartado **Iniciar sesión en Twitter/X (web)**: activa el interruptor en los ajustes del tweak, guarda y toca la notificación para abrir el inicio oficial en el navegador. La cuenta web no se vincula al lector; el APK sigue en modo invitado (pleguest / pleguest).
 - Actualiza tu repositorio existente desde **PLE → Browse → Refresh**.
 - Para instalar Twitter, importa [TwitterRevival.pub](twitter/TwitterRevival.pub) · huella `a322e95aebe476d3` si aún no confías en ella.
 - El catálogo principal ahora está firmado por la clave existente [RedditRevivalNightly.pub](nightly/RedditRevivalNightly.pub) · huella `07a7aad64c5dc6d1`. Si ya usas el canal nightly no tienes que volver a importarla. Los paquetes estables de Reddit conservan su propia firma `52d64ebb2d5b4821`; conserva también [RedditRevival.pub](RedditRevival.pub).
