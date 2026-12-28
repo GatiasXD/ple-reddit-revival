@@ -56,7 +56,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 "/user/{user}/{tab}","/user/{user}/submitted/{sort}"})get(r,h,path);
             r.post(h,CONFIG,this);r.post(h,CONFIG+"/",this);
         }
-        ctx.log().info("Reddit Revival 0.1.12 · lector invitado");
+        ctx.log().info("Reddit Revival nightly.3 · lector invitado");
     }
     private void get(Router r,String h,String path){
         r.get(h,path,this);

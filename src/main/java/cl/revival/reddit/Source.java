@@ -128,25 +128,27 @@ final class Source {
         boolean paid=key!=null;
         String content;
         try{
-            if(url.startsWith(ARCHIVE+"posts/search?subreddit=") && url.endsWith("&limit=8&sort=desc")){
-                try{
-                    content=fetch(url,key,persist,gen);
-                    boundDepth(content);
-                    new JSONObject(content).getJSONArray("data");
-                }catch(Exception failure){
-                    if(failure instanceof Failure){
-                        int status=((Failure)failure).status;
-                        if(status<300 || (status>=400 && status<500))throw failure;
-                    }
-                    if(gen!=generation || Thread.currentThread().isInterrupted())throw failure;
-                    String sub=url.substring((ARCHIVE+"posts/search?subreddit=").length(),url.indexOf('&'));
-                    if(!sub.matches("[a-z0-9_]{1,32}"))throw failure;
-                    ctx.log().info("Portada: Arctic Shift no disponible; consultando PullPush");
-                    content=fetch("https://api.pullpush.io/reddit/search/submission/?subreddit="+sub+"&size=8",null,null,gen);
-                    boundDepth(content);
-                    new JSONObject(content).getJSONArray("data");
+            content=fetch(url,key,persist,gen);
+            if(url.startsWith(FEED_URL)){
+                boundDepth(content);
+                JSONArray raw=new JSONObject(content).getJSONArray("data"), compact=new JSONArray();
+                for(int i=0;i<raw.length();i++){
+                    JSONObject row=raw.optJSONObject(i);
+                    if(row==null || row.isNull("title") || !row.isNull("removed_by_category") ||
+                       row.optBoolean("over_18") || row.optBoolean("quarantine"))continue;
+                    JSONObject keep=new JSONObject();
+                    for(String field:FEED_FIELDS)if(!row.isNull(field))keep.put(field,row.get(field));
+                    if(keep.has("selftext"))keep.put("selftext",Models.clip(keep.optString("selftext"),1600));
+                    compact.put(keep);
                 }
-            }else content=fetch(url,key,persist,gen);
+                content=new JSONObject().put("data",compact).toString();
+                String sub=url.substring(FEED_URL.length(),url.indexOf('&'));
+                if(known(sub)&&content.length()<30000 && compact.length()>0 && gen==generation){
+                    try{ctx.storage().put("feed-"+sub,System.currentTimeMillis()+"\n"+content);}
+                    catch(RuntimeException full){ctx.log().warn("No se pudo guardar la portada");}
+                }
+                ctx.log().info("PullPush: "+compact.length()+" publicaciones recibidas");
+            }
         }catch(Failure failure){
             if(failure.status==429){
                 String retry=failure.retry;
@@ -317,10 +319,31 @@ final class Source {
     }
     static String param(String v) throws Exception { return URLEncoder.encode(v,"UTF-8"); }
     private static final String ARCHIVE="https://arctic-shift.photon-reddit.com/api/";
+    private static final String FEED_URL="https://api.pullpush.io/reddit/search/submission/?subreddit=";
+    private static final String[] FEED_FIELDS={"id","subreddit","title","author","score","num_comments","created_utc","permalink","url","thumbnail","is_self","selftext"};
+    private static final String SAMPLE_AWW="[{\"id\": \"1x50a9h\", \"subreddit\": \"aww\", \"title\": \"The kitties living outside in my backyard napping\", \"author\": \"FroakieLover3\", \"score\": 20, \"num_comments\": 1, \"created_utc\": 1791906612.0, \"permalink\": \"/r/aww/comments/1x50a9h/the_kitties_living_outside_in_my_backyard_napping/\", \"url\": \"https://i.redd.it/iv1jxzeca9vh1.jpeg\", \"thumbnail\": \"https://preview.redd.it/iv1jxzeca9vh1.jpeg?width=140&height=105&auto=webp&s=1a461e1161f6cfa8779b4b199d09f296278f8722\", \"is_self\": false, \"selftext\": \"\", \"link_flair_text\": \"Copia incluida · r/aww\"}, {\"id\": \"1x4zupi\", \"subreddit\": \"aww\", \"title\": \"Cute trainer but doesn’t do his job\", \"author\": \"imprettynerdy\", \"score\": 13, \"num_comments\": 2, \"created_utc\": 1791905630.0, \"permalink\": \"/r/aww/comments/1x4zupi/cute_trainer_but_doesnt_do_his_job/\", \"url\": \"https://i.redd.it/x0am5fhf79vh1.jpeg\", \"thumbnail\": \"https://preview.redd.it/x0am5fhf79vh1.jpeg?width=140&height=105&auto=webp&s=9de61e4ffc4273ade579678ae26f4d910a398ab7\", \"is_self\": false, \"selftext\": \"\", \"link_flair_text\": \"Copia incluida · r/aww\"}, {\"id\": \"1x4zucv\", \"subreddit\": \"aww\", \"title\": \"Jake from our shelter is flirting with the cute Bria. His ex, Exillia, may not be happy to see this 😄\", \"author\": \"sonia72quebec\", \"score\": 32, \"num_comments\": 6, \"created_utc\": 1791905608.0, \"permalink\": \"/r/aww/comments/1x4zucv/jake_from_our_shelter_is_flirting_with_the_cute/\", \"url\": \"https://i.redd.it/6roojq6d79vh1.jpeg\", \"thumbnail\": \"https://preview.redd.it/6roojq6d79vh1.jpeg?width=140&height=100&auto=webp&s=88a6cca8452c093113e9f8ada7ebf5ea3b2d5a5f\", \"is_self\": false, \"selftext\": \"\", \"link_flair_text\": \"Copia incluida · r/aww\"}, {\"id\": \"1x4zlm4\", \"subreddit\": \"aww\", \"title\": \"the lady checking the schedule, I'll be back\", \"author\": \"latinabusinesswoman\", \"score\": 5, \"num_comments\": 2, \"created_utc\": 1791905071.0, \"permalink\": \"/r/aww/comments/1x4zlm4/the_lady_checking_the_schedule_ill_be_back/\", \"url\": \"https://i.redd.it/yg2yjpjr59vh1.jpeg\", \"thumbnail\": \"https://preview.redd.it/yg2yjpjr59vh1.jpeg?width=140&height=140&crop=1:1,smart&auto=webp&s=fff055c613ed02e11ceb28388f80a9fab0feaea5\", \"is_self\": false, \"selftext\": \"\", \"link_flair_text\": \"Copia incluida · r/aww\"}]";
     JSONArray archiveFeed(String sub,boolean warm)throws Exception{
         if(!sub.matches("[a-z0-9_]{1,32}"))throw new Failure(400);
-        String data=load(ARCHIVE+"posts/search?subreddit="+sub+"&limit=8&sort=desc",null,null,warm);
-        return new JSONObject(data).getJSONArray("data");
+        try{
+            String data=load(FEED_URL+sub+"&size=8",null,null,warm);
+            return new JSONObject(data).getJSONArray("data");
+        }catch(Exception unavailable){
+            if(warm)throw unavailable;
+            String saved=known(sub)?ctx.storage().get("feed-"+sub):null;
+            if(saved!=null){
+                int split=saved.indexOf('\n');
+                try{
+                    long age=System.currentTimeMillis()-Long.parseLong(saved.substring(0,split));
+                    if(age>=0 && age<RETAIN){
+                        JSONArray rows=new JSONObject(saved.substring(split+1)).getJSONArray("data");
+                        for(int i=0;i<rows.length();i++)rows.getJSONObject(i).put("link_flair_text","Copia guardada");
+                        return rows;
+                    }
+                }catch(Exception malformed){ctx.log().warn("Copia de portada ilegible");}
+            }
+            if("aww".equals(sub))return new JSONArray(SAMPLE_AWW);
+            throw unavailable;
+        }
     }
     JSONArray archiveQuery(String collection,String parameter,String value,String title)throws Exception{
         if(!collection.matches("posts|comments")||!parameter.matches("author|subreddit|ids")||value.isEmpty())throw new Failure(400);
