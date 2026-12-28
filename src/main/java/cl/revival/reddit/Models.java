@@ -1,7 +1,10 @@
 package cl.revival.reddit;
 
 import java.net.URI;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
@@ -138,33 +141,66 @@ final class Models {
                 ensureCommentHtml(nested);
         }
     }
-    static JSONArray archiveThread(JSONObject post,JSONArray comments)throws Exception{
-        JSONArray result=thread(post,null);
-        JSONObject root=result.getJSONObject(1);
-        java.util.Map<String,JSONObject> parents=new java.util.HashMap<String,JSONObject>();
-        String link=post.getJSONObject("data").getString("name");
-        for(int i=0;i<comments.length();i++){
-            JSONObject raw=comments.optJSONObject(i);
-            if(raw==null||!link.equals(raw.optString("link_id"))||!raw.optString("id").matches("[a-z0-9]+"))continue;
-            String body=text(raw,"body","");
-            if(body.isEmpty()||body.equals("[removed]")||body.equals("[deleted]"))continue;
-            JSONObject parent=parents.get(raw.optString("parent_id"));
-            if(parent==null&&!link.equals(raw.optString("parent_id")))continue;
-            JSONObject c=thread(post,new JSONObject().put("text",body).put("author",text(raw,"author","[deleted]")).put("score",raw.optInt("score")))
-                .getJSONObject(1).getJSONObject("data").getJSONArray("children").getJSONObject(0);
-            JSONObject d=c.getJSONObject("data");
-            String id=raw.getString("id");
-            d.put("id",id).put("name","t1_"+id).put("parent_id",raw.getString("parent_id")).put("created_utc",raw.optLong("created_utc"))
-                .put("permalink",post.getJSONObject("data").getString("permalink")+id+"/");
-            JSONObject list=root;
-            if(parent!=null){
-                list=parent.optJSONObject("replies");
-                if(list==null){list=empty();parent.put("replies",list);}
-                d.put("depth",1+parent.optInt("depth"));
+    static JSONObject commentRow(JSONObject raw) throws Exception {
+        raw.put("name","t1_"+raw.getString("id")).put("body_html",html(raw.getString("body"))).put("replies","");
+        def(raw,"author","[deleted]");
+        def(raw,"score",0);
+        def(raw,"ups",raw.optInt("score"));
+        def(raw,"downs",0);
+        def(raw,"edited",false);
+        def(raw,"likes",JSONObject.NULL);
+        def(raw,"mod_reports",new JSONArray());
+        def(raw,"user_reports",new JSONArray());
+        return row("t1",raw);
+    }
+
+    static JSONArray archiveThread(JSONObject post, JSONArray comments) throws Exception {
+        JSONObject article = post.getJSONObject("data");
+        String link = article.getString("name");
+        String sub = article.getString("subreddit");
+        JSONArray result = thread(post,null);
+        Map<String,JSONArray> byParent = new HashMap<String,JSONArray>();
+        for (int i = 0; i < comments.length(); i++) {
+            JSONObject comment = comments.optJSONObject(i);
+            if (comment == null || !link.equals(comment.optString("link_id"))) continue;
+            String parent = comment.getString("parent_id");
+            JSONArray siblings = byParent.get(parent);
+            if (siblings == null) {
+                siblings = new JSONArray();
+                byParent.put(parent,siblings);
             }
-            JSONObject listing=list.getJSONObject("data");
-            JSONArray children=listing.getJSONArray("children");children.put(c);listing.put("dist",children.length());
-            parents.put("t1_"+id,d);
+            siblings.put(comment);
+        }
+        // Walk from the post outwards. Unrelated, missing and cyclic parents cannot enter the tree.
+        Map<String,JSONObject> level = new LinkedHashMap<String,JSONObject>();
+        level.put(link,result.getJSONObject(1));
+        for (int depth = 0; !level.isEmpty(); depth++) {
+            Map<String,JSONObject> next = new LinkedHashMap<String,JSONObject>();
+            for (Map.Entry<String,JSONObject> entry : level.entrySet()) {
+                JSONArray siblings = byParent.remove(entry.getKey());
+                if (siblings == null) continue;
+                JSONObject listing = entry.getValue().getJSONObject("data");
+                JSONArray children = listing.getJSONArray("children");
+                for (int i = 0; i < siblings.length(); i++) {
+                    JSONObject c = siblings.getJSONObject(i);
+                    c.put("subreddit",sub).put("subreddit_id",article.getString("subreddit_id"))
+                        .put("subreddit_name_prefixed","r/"+sub).put("depth",Math.min(depth,6));
+                    def(c,"permalink",article.getString("permalink")+c.getString("id")+"/");
+                    children.put(commentRow(c));
+                    String name = c.getString("name");
+                    if (byParent.containsKey(name)) {
+                        // Cap JSON nesting on Dalvik while retaining the real parent_id and permalink.
+                        JSONObject replies = entry.getValue();
+                        if (depth < 6) {
+                            replies = empty();
+                            c.put("replies",replies);
+                        }
+                        next.put(name,replies);
+                    }
+                }
+                listing.put("dist",children.length());
+            }
+            level = next;
         }
         return result;
     }

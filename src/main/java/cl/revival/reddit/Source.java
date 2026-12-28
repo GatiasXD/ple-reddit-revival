@@ -9,6 +9,7 @@ import java.net.URLEncoder;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -22,7 +23,8 @@ import org.json.JSONObject;
 import org.json.JSONTokener;
 
 final class Source {
-    static final String AGENT="RedditRevival/0.1.12 (PROJECT Legacy reader)";
+    static final String VERSION="0.1.13-nightly.4";
+    static final String AGENT="RedditRevival/"+VERSION+" (PROJECT Legacy reader)";
     static final class Failure extends IOException {
         private static final long serialVersionUID=1;
         final int status;
@@ -44,14 +46,15 @@ final class Source {
     private final LinkedHashMap<String,Entry> cache = new LinkedHashMap<String,Entry>(16,0.75f,true);
     private final HashMap<String,FutureTask<String>> inFlight=new HashMap<String,FutureTask<String>>();
     private final LinkedHashMap<String,Long> failed=new LinkedHashMap<String,Long>();
-    private long waitPublic,waitKey;
+    private final Map<String,Long> blocked = new HashMap<String,Long>();
     private volatile int generation;
     private int used;
     Source(TweakContext c){ctx=c;}
     synchronized void reset(){
         generation++;
         for(FutureTask<String> task:new java.util.ArrayList<FutureTask<String>>(inFlight.values()))task.cancel(true);
-        inFlight.clear();failed.clear();cache.clear();used=0;waitKey=0;waitPublic=0;
+        inFlight.clear();failed.clear();cache.clear();used=0;
+        blocked.clear();
     }
     static String read(InputStream in,int limit) throws IOException {
         byte[] buf=new byte[4096]; ByteArrayOutputStream bytes=new ByteArrayOutputStream();
@@ -62,30 +65,61 @@ final class Source {
         }
         return bytes.toString("UTF-8");
     }
-    // The old Volley client gives up long before a slow DNS lookup can finish.
-    // Each URL has at most one worker. Network I/O never holds the cache lock.
-    private String load(final String url,final String key,final String persist,boolean warm)throws Exception{
-        boolean openThread=!warm&&(url.startsWith(ARCHIVE+"comments/")||url.startsWith("https://api.redlisten.com/comments/"));
+    // Reddit 2.x uses Volley. Share one deadline across all parts of a single request.
+    static long deadline() {
+        return System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(1700);
+    }
+
+    void prefetch(ArchiveQuery query) {
+        try {
+            load(query.pullUrl, null, null, query, 0);
+        } catch (Exception unavailable) {
+            // A warm-up never delays the screen that requested it.
+        }
+    }
+
+    synchronized void prefetchThread(String id) throws Exception {
+        if (inFlight.size() < 2) prefetch(ArchiveQuery.thread(id));
+    }
+
+    JSONArray rows(ArchiveQuery query, long deadline) throws Exception {
+        return new JSONArray(load(query.pullUrl, null, null, query, deadline));
+    }
+
+    private String load(String url, String key, String persist, boolean warm) throws Exception {
+        int wait = MAX_WAIT_MS;
+        if (url.startsWith("https://redlisten.com/reddit/")) wait = 1500;
+        if (url.startsWith("https://www.reddit.com/user/")) wait = 4000;
+        if (url.startsWith("https://api.redlisten.com/comments/")) wait = 10000;
+        return load(url, key, persist, null, warm ? 0 : System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(wait));
+    }
+
+    // One worker per logical query, including any secondary lookup. No network I/O under the lock.
+    private String load(final String url, final String key, final String persist, final ArchiveQuery query,
+                        long deadline) throws Exception {
+        boolean openThread = query != null ? query.comments : url.startsWith("https://api.redlisten.com/comments/");
         FutureTask<String> task;
         synchronized(this){
             long now=System.currentTimeMillis();
             Entry hit=cache.get(url);
             if(hit!=null&&hit.expires>now)return hit.data;
-            if((key!=null?waitKey:waitPublic)>now)throw new Failure(429);
             Long retry=failed.get(url);
             if(retry!=null&&Math.abs(retry.longValue())>now)throw new Failure(retry.longValue()<0?202:503);
             task=inFlight.get(url);
             if(task==null){
-                if(inFlight.size()>=(openThread?3:2))throw new Pending();
+                // Two background tasks, up to three search communities and one tap on a thread.
+                int limit = query == null || query.isDiscussionList() ? 2 : 5;
+                if (openThread && deadline != 0) limit = 6;
+                if(inFlight.size()>=limit)throw new Failure(503);
                 final int gen=generation;
                 task=new FutureTask<String>(new Callable<String>(){
                     public String call()throws Exception{
-                        try{return download(url,key,persist,gen);}
+                        try{return download(url,key,persist,query,gen);}
                         catch(Exception ex){
                             synchronized(Source.this){
                                 if(gen==generation){
                                     boolean computing=ex instanceof Failure&&((Failure)ex).status==202;
-                                    if(computing||!(ex instanceof Failure)){
+                                    if(computing||query!=null||!(ex instanceof Failure)){
                                         failed.put(url,Long.valueOf(computing?-(System.currentTimeMillis()+60000L):System.currentTimeMillis()+10000L));
                                         if(failed.size()>12)failed.remove(failed.keySet().iterator().next());
                                     }
@@ -107,13 +141,9 @@ final class Source {
                 thread.start();
             }
         }
-        if(warm)throw new Pending();
+        if(deadline==0)throw new Pending();
         try{
-            // Keep a little more time for an explicit search. Never hold up the feed.
-            int budget=url.startsWith("https://redlisten.com/reddit/")||url.contains("/search?")?1500:MAX_WAIT_MS;
-            if(url.startsWith("https://www.reddit.com/user/"))budget=4000;
-            if(url.contains("&limit=25&sort=desc"))budget=3500;
-            return task.get(openThread||url.contains("/comments/ids?")?10000:budget,TimeUnit.MILLISECONDS);
+            return task.get(Math.max(0L,deadline-System.nanoTime()),TimeUnit.NANOSECONDS);
         }
         catch(TimeoutException stillRunning){throw new Pending();}
         catch(InterruptedException stopped){Thread.currentThread().interrupt();throw new Pending();}
@@ -123,57 +153,122 @@ final class Source {
             throw new IOException("download",cause);
         }
     }
-    // No incoming headers, query strings, device identifiers or bodies enter this client.
-    private String download(String url,String key,String persist,int gen)throws Exception{
-        boolean paid=key!=null;
-        String content;
-        try{
-            content=fetch(url,key,persist,gen);
-            if(url.startsWith(FEED_URL)){
-                boundDepth(content);
-                JSONArray raw=new JSONObject(content).getJSONArray("data"), compact=new JSONArray();
-                for(int i=0;i<raw.length();i++){
-                    JSONObject row=raw.optJSONObject(i);
-                    if(row==null || row.isNull("title") || !row.isNull("removed_by_category") ||
-                       row.optBoolean("over_18") || row.optBoolean("quarantine"))continue;
-                    JSONObject keep=new JSONObject();
-                    for(String field:FEED_FIELDS)if(!row.isNull(field))keep.put(field,row.get(field));
-                    if(keep.has("selftext"))keep.put("selftext",Models.clip(keep.optString("selftext"),1600));
-                    compact.put(keep);
-                }
-                content=new JSONObject().put("data",compact).toString();
-                String sub=url.substring(FEED_URL.length(),url.indexOf('&'));
-                if(known(sub)&&content.length()<30000 && compact.length()>0 && gen==generation){
-                    try{ctx.storage().put("feed-"+sub,System.currentTimeMillis()+"\n"+content);}
-                    catch(RuntimeException full){ctx.log().warn("No se pudo guardar la portada");}
-                }
-                ctx.log().info("PullPush: "+compact.length()+" publicaciones recibidas");
-            }
-        }catch(Failure failure){
-            if(failure.status==429){
-                String retry=failure.retry;
-                int seconds=retry!=null&&retry.matches("[0-9]{1,8}")?Math.max(1,Integer.parseInt(retry)):60;
-                synchronized(this){
-                    long until=System.currentTimeMillis()+seconds*1000L;
-                    if(gen==generation){if(paid)waitKey=until;else waitPublic=until;}
-                }
+    private synchronized void pause(String provider, int gen, long millis) {
+        if (gen != generation) return;
+        Long current = blocked.get(provider);
+        long until = System.currentTimeMillis() + millis;
+        if (current == null || until > current) blocked.put(provider, until);
+    }
+
+    private String request(String url, String key, String persist, int gen) throws Exception {
+        String provider = java.net.URI.create(url).getHost();
+        synchronized (this) {
+            Long until = blocked.get(provider);
+            if (until != null && until > System.currentTimeMillis()) throw new Failure(429);
+        }
+        try {
+            return fetch(url, key, persist, gen);
+        } catch (Failure failure) {
+            if (failure.status == 429) {
+                String retry = failure.retry;
+                int seconds = retry != null && retry.matches("[0-9]{1,8}") ? Math.max(1, Integer.parseInt(retry)) : 60;
+                pause(provider, gen, seconds * 1000L);
             }
             throw failure;
         }
+    }
+
+    private String archivePage(ArchiveQuery query, String url, int gen) throws Exception {
+        String content = request(url, null, null, gen);
         boundDepth(content);
+        JSONArray rows = query.parse(content);
+        String provider = url.equals(query.pullUrl) ? "PullPush" : "Arctic Shift";
+        ctx.log().info(provider + " · " + (query.comments ? "comentarios" : "publicaciones") + " · " + rows.length());
+        return rows.toString();
+    }
+
+    private String archive(ArchiveQuery query, int gen) throws Exception {
+        if (query.isDiscussionList()) {
+            // This optional sample runs in a single background slot. Do not retry it on every swipe.
+            try {
+                JSONArray recent = new JSONArray(archivePage(query,query.pullUrl,gen));
+                Map<String,JSONArray> roots = ArchiveQuery.rootsByPost(recent);
+                String ids = ArchiveQuery.discussionIds(roots);
+                if (ids.isEmpty()) return "[]";
+                ArchiveQuery lookup = ArchiveQuery.byId(false,ids);
+                JSONArray posts = new JSONArray(archivePage(lookup,lookup.pullUrl,gen));
+                JSONArray sample = query.discussions(roots,ids,posts);
+                if (sample.length() > 0) ctx.log().info("Popular · hilos con comentarios listos para actualizar");
+                return sample.toString();
+            } catch (Exception missing) {
+                return "[]";
+            }
+        }
+        // PullPush comes first so a redirect loop in Arctic Shift cannot delay usable results.
+        String primary = null;
+        try {
+            primary = archivePage(query, query.pullUrl, gen);
+            if (!"[]".equals(primary)) return primary;
+        } catch (Exception failure) {
+            if (failure instanceof Failure) {
+                int status = ((Failure)failure).status;
+                if (status == 401 || status == 403 || status == 410) throw failure;
+            }
+            ctx.log().info("PullPush · consulta no disponible · " + failure.getClass().getSimpleName());
+        }
+        if (gen != generation || Thread.currentThread().isInterrupted()) throw new IOException("stopped");
+        try {
+            return archivePage(query, query.arcticUrl, gen);
+        } catch (Exception failure) {
+            // A failing archive must not consume workers on every subsequent search.
+            int status = failure instanceof Failure ? ((Failure)failure).status : 502;
+            if (status >= 500 || (status >= 300 && status < 400)) {
+                pause(java.net.URI.create(query.arcticUrl).getHost(), gen, 120000L);
+            }
+            if (primary != null) return primary;
+            throw failure;
+        }
+    }
+
+    // No incoming headers, device identifiers or request bodies enter this client.
+    private String download(String url,String key,String persist,ArchiveQuery query,int gen)throws Exception{
+        boolean paid=key!=null;
+        String content = query == null ? request(url,key,persist,gen) : archive(query,gen);
+        boundDepth(content);
+        if(query==null && url.startsWith(FEED_URL)){
+            JSONArray raw=new JSONObject(content).getJSONArray("data"), compact=new JSONArray();
+            for(int i=0;i<raw.length();i++){
+                JSONObject row=raw.optJSONObject(i);
+                if(row==null || row.isNull("title") || !row.isNull("removed_by_category") ||
+                   row.optBoolean("over_18") || row.optBoolean("quarantine"))continue;
+                JSONObject keep=new JSONObject();
+                for(String field:FEED_FIELDS)if(!row.isNull(field))keep.put(field,row.get(field));
+                if(keep.has("selftext"))keep.put("selftext",Models.clip(keep.optString("selftext"),1600));
+                compact.put(keep);
+            }
+            content=new JSONObject().put("data",compact).toString();
+            String sub=url.substring(FEED_URL.length(),url.indexOf('&'));
+            if(known(sub)&&content.length()<30000 && compact.length()>0 && gen==generation){
+                try{ctx.storage().put("feed-"+sub,System.currentTimeMillis()+"\n"+content);}
+                catch(RuntimeException full){ctx.log().warn("No se pudo guardar la portada");}
+            }
+            ctx.log().info("PullPush · "+compact.length()+" publicaciones recibidas");
+        }
         if(persist!=null)validate(content,persist);
         long now=System.currentTimeMillis();
         synchronized(this){
             if(gen!=generation)throw new IOException("stopped");
             failed.remove(url);
-            if(content.length()<(url.startsWith(ARCHIVE)?512000:90000)){
+            if(content.length()<(query!=null?512000:90000)){
                 Entry old=cache.remove(url);
                 if(old!=null)used-=old.data.length();
                 while((used+content.length()>768000||cache.size()>=12)&&!cache.isEmpty()){
                     String first=cache.keySet().iterator().next();
                     used-=cache.remove(first).data.length();
                 }
-                cache.put(url,new Entry(content,now+(paid?60000L:HOUR)));
+                long lifetime = paid || "[]".equals(content) ? 60000L : HOUR;
+                if (query != null && query.isDiscussionList() && "[]".equals(content)) lifetime = 600000L;
+                cache.put(url,new Entry(content,now+lifetime));
                 used+=content.length();
             }
         }
@@ -211,7 +306,7 @@ final class Source {
         try{
             int status=resp.statusCode();
             if(status!=200)throw new Failure(status,resp.header("Retry-After"));
-            int max=paid||url.startsWith(ARCHIVE)||url.startsWith("https://api.pullpush.io/")?1048576:98304;
+            int max=paid||url.startsWith(ArchiveQuery.ARCTIC)||url.startsWith(ArchiveQuery.PULL)?1048576:98304;
             if(resp.contentLength()>max)throw new IOException("size");
             String type=resp.header("Content-Type");
             if(type==null||type.toLowerCase(Locale.US).indexOf("json")<0)throw new IOException("format");
@@ -318,10 +413,24 @@ final class Source {
         }
     }
     static String param(String v) throws Exception { return URLEncoder.encode(v,"UTF-8"); }
-    private static final String ARCHIVE="https://arctic-shift.photon-reddit.com/api/";
-    private static final String FEED_URL="https://api.pullpush.io/reddit/search/submission/?subreddit=";
+    private static final String FEED_URL=ArchiveQuery.PULL+"submission/?subreddit=";
     private static final String[] FEED_FIELDS={"id","subreddit","title","author","score","num_comments","created_utc","permalink","url","thumbnail","is_self","selftext"};
     private static final String SAMPLE_AWW="[{\"id\": \"1x50a9h\", \"subreddit\": \"aww\", \"title\": \"The kitties living outside in my backyard napping\", \"author\": \"FroakieLover3\", \"score\": 20, \"num_comments\": 1, \"created_utc\": 1791906612.0, \"permalink\": \"/r/aww/comments/1x50a9h/the_kitties_living_outside_in_my_backyard_napping/\", \"url\": \"https://i.redd.it/iv1jxzeca9vh1.jpeg\", \"thumbnail\": \"https://preview.redd.it/iv1jxzeca9vh1.jpeg?width=140&height=105&auto=webp&s=1a461e1161f6cfa8779b4b199d09f296278f8722\", \"is_self\": false, \"selftext\": \"\", \"link_flair_text\": \"Copia incluida · r/aww\"}, {\"id\": \"1x4zupi\", \"subreddit\": \"aww\", \"title\": \"Cute trainer but doesn’t do his job\", \"author\": \"imprettynerdy\", \"score\": 13, \"num_comments\": 2, \"created_utc\": 1791905630.0, \"permalink\": \"/r/aww/comments/1x4zupi/cute_trainer_but_doesnt_do_his_job/\", \"url\": \"https://i.redd.it/x0am5fhf79vh1.jpeg\", \"thumbnail\": \"https://preview.redd.it/x0am5fhf79vh1.jpeg?width=140&height=105&auto=webp&s=9de61e4ffc4273ade579678ae26f4d910a398ab7\", \"is_self\": false, \"selftext\": \"\", \"link_flair_text\": \"Copia incluida · r/aww\"}, {\"id\": \"1x4zucv\", \"subreddit\": \"aww\", \"title\": \"Jake from our shelter is flirting with the cute Bria. His ex, Exillia, may not be happy to see this 😄\", \"author\": \"sonia72quebec\", \"score\": 32, \"num_comments\": 6, \"created_utc\": 1791905608.0, \"permalink\": \"/r/aww/comments/1x4zucv/jake_from_our_shelter_is_flirting_with_the_cute/\", \"url\": \"https://i.redd.it/6roojq6d79vh1.jpeg\", \"thumbnail\": \"https://preview.redd.it/6roojq6d79vh1.jpeg?width=140&height=100&auto=webp&s=88a6cca8452c093113e9f8ada7ebf5ea3b2d5a5f\", \"is_self\": false, \"selftext\": \"\", \"link_flair_text\": \"Copia incluida · r/aww\"}, {\"id\": \"1x4zlm4\", \"subreddit\": \"aww\", \"title\": \"the lady checking the schedule, I'll be back\", \"author\": \"latinabusinesswoman\", \"score\": 5, \"num_comments\": 2, \"created_utc\": 1791905071.0, \"permalink\": \"/r/aww/comments/1x4zlm4/the_lady_checking_the_schedule_ill_be_back/\", \"url\": \"https://i.redd.it/yg2yjpjr59vh1.jpeg\", \"thumbnail\": \"https://preview.redd.it/yg2yjpjr59vh1.jpeg?width=140&height=140&crop=1:1,smart&auto=webp&s=fff055c613ed02e11ceb28388f80a9fab0feaea5\", \"is_self\": false, \"selftext\": \"\", \"link_flair_text\": \"Copia incluida · r/aww\"}]";
+    JSONArray includeDiscussions(String sub, JSONArray recent) {
+        try {
+            JSONArray sample = rows(ArchiveQuery.discussions(sub),0);
+            if (sample.length() == 0) return recent;
+            java.util.Set<String> ids = new java.util.HashSet<String>();
+            for (int i=0;i<sample.length();i++) ids.add(sample.getJSONObject(i).getString("id"));
+            for (int i=0;i<recent.length();i++) {
+                JSONObject post = recent.optJSONObject(i);
+                if (post != null && !ids.contains(post.optString("id"))) sample.put(post);
+            }
+            return sample;
+        } catch (Exception notReady) {
+            return recent;
+        }
+    }
     JSONArray archiveFeed(String sub,boolean warm)throws Exception{
         if(!sub.matches("[a-z0-9_]{1,32}"))throw new Failure(400);
         try{
@@ -345,23 +454,9 @@ final class Source {
             throw unavailable;
         }
     }
-    JSONArray archiveQuery(String collection,String parameter,String value,String title)throws Exception{
-        if(!collection.matches("posts|comments")||!parameter.matches("author|subreddit|ids")||value.isEmpty())throw new Failure(400);
-        String path=parameter.equals("ids")?"/ids?ids="+param(value):"/search?"+parameter+"="+param(value)+"&limit=25&sort=desc";
-        if(!title.isEmpty())path+="&title="+param(title);
-        return new JSONObject(load(ARCHIVE+collection+path,null,null,false)).getJSONArray("data");
-    }
     JSONObject publicProfile(String user)throws Exception{
         if(!user.matches("[A-Za-z0-9_-]{1,32}"))throw new Failure(400);
         return new JSONObject(load("https://www.reddit.com/user/"+user+"/about.json?raw_json=1",null,null,false));
-    }
-    JSONArray archivedPosts(String ids)throws Exception{
-        if(!ids.matches("[a-zA-Z0-9]{1,18}(,[a-zA-Z0-9]{1,18}){0,19}"))throw new Failure(400);
-        return new JSONObject(load(ARCHIVE+"posts/ids?ids="+ids,null,null,false)).getJSONArray("data");
-    }
-    JSONArray archivedComments(String id,boolean warm)throws Exception{
-        if(!id.matches("[a-zA-Z0-9]{1,18}"))throw new Failure(400);
-        return new JSONObject(load(ARCHIVE+"comments/search?link_id="+id+"&sort=asc&limit=25&fields=id,author,body,score,parent_id,link_id,created_utc",null,null,warm)).getJSONArray("data");
     }
     Object api(String path,String params,String key) throws Exception {
         if(!path.matches("/(?:r/[A-Za-z0-9_+]{1,102}/(?:hot|rising|controversial|new|top|search|about)|comments/[A-Za-z0-9]{1,18}|search|subreddits/search|user/[A-Za-z0-9_-]{1,32}/(?:submitted|comments|about)|api/info|by_id/t3_[A-Za-z0-9]{1,18})"))throw new Failure(400);

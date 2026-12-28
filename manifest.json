@@ -6,7 +6,7 @@
   "author": {
     "name": "TheLegacy31_07"
   },
-  "description": "Lector para Reddit 2.26.1. Usa Arctic Shift por defecto. Redlisten es opcional.",
+  "description": "Lector para Reddit 2.26.1. Consulta PullPush para la portada, los comentarios y las búsquedas. Si faltan datos de un hilo o una búsqueda, intenta con Arctic Shift. Redlisten es opcional.",
   "sdkVersion": 1,
   "android": {
     "minSdk": 9,
@@ -96,14 +96,14 @@
       "type": "bool",
       "label": "Usar Redlisten",
       "default": false,
-      "description": "Activa las vistas de Redlisten y su clave opcional. Desactivado usa el archivo público Arctic Shift."
+      "description": "Activa las vistas de Redlisten y su clave opcional. Al dejarlo apagado se usan PullPush y Arctic Shift."
     },
     {
       "key": "archiveDetails",
       "type": "bool",
       "label": "Cargar autores, imágenes y comentarios",
       "default": true,
-      "description": "Consulta los identificadores públicos de las publicaciones en Arctic Shift. La carga puede requerir actualizar la lista o volver a abrir el hilo."
+      "description": "Consulta los identificadores públicos en PullPush y, si faltan datos, en Arctic Shift. Si la red tarda, vuelve a abrir el hilo para ver los resultados recibidos."
     },
     {
       "key": "webLogin",
@@ -133,14 +133,14 @@
       "type": "bool",
       "label": "Probar primero la red de Android",
       "default": true,
-      "description": "Para comunidades públicas usa HTTPS con el DNS del teléfono. Si falla la conexión, prueba la red de PLE. Desactiva para usar solo PLE. Las búsquedas por tema usan la misma red si las activas. La API con clave siempre usa PLE."
+      "description": "Las vistas públicas de Redlisten prueban HTTPS del teléfono antes de la red de PLE. PullPush y Arctic Shift usan la red de PLE."
     },
     {
       "key": "searchPostsOnline",
       "type": "bool",
       "label": "Buscar publicaciones en línea",
       "default": true,
-      "description": "Sin Redlisten, busca por título en la comunidad abierta o en las comunidades de Popular."
+      "description": "Envía la consulta confirmada a PullPush y, si hace falta, a Arctic Shift. Busca dentro de la comunidad abierta o en las de Popular. Si activas Redlisten, también recibe consultas. Las sugerencias se generan en el teléfono."
     },
     {
       "key": "key",
