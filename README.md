@@ -7,15 +7,12 @@ https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 
 ## Twitter Revival para PLE
 
-**Actualización 0.1.2 (invitado local):** [descargar el paquete](twitter/packages/cl.revival.twitter-0.1.2.ple) e instalar desde archivo en PLE, conservando la clave de Twitter. Corrige el tipo de respuesta OAuth que rechazaba Twitter 3.2.1 y la comprobación del invitado. Los catálogos compartidos siguen ofreciendo 0.1.1 hasta que se recupere su clave de firma; la instalación manual no requiere añadir ningún repositorio.
+**Twitter Revival 0.1.2** corrige el formato de autenticación del invitado en Twitter 3.2.1. Es un tweak independiente de lectura pública basado en RetroBird R17. Aparece junto a Reddit Revival en el catálogo principal y junto a Reddit Revival Nightly en el catálogo nightly: **no es necesario añadir otro repositorio**.
 
-**Twitter Revival 0.1.1** es un tweak independiente de lectura pública para Twitter 3.2.1, basado en RetroBird R17. Aparece junto a Reddit Revival en el catálogo principal y junto a Reddit Revival Nightly en el catálogo nightly: **no es necesario añadir un repositorio nuevo**.
-
-- [Instrucciones de instalación y descargas](twitter/README.md)
-- Nuevo apartado **Iniciar sesión en Twitter/X (web)**: activa el interruptor en los ajustes del tweak, guarda y toca la notificación para abrir el inicio oficial en el navegador. La cuenta web no se vincula al lector; el APK sigue en modo invitado (pleguest / pleguest).
-- Actualiza tu repositorio existente desde **PLE → Browse → Refresh**.
-- Para instalar Twitter, importa [TwitterRevival.pub](twitter/TwitterRevival.pub) · huella `a322e95aebe476d3` si aún no confías en ella.
-- El catálogo principal ahora está firmado por la clave existente [RedditRevivalNightly.pub](nightly/RedditRevivalNightly.pub) · huella `07a7aad64c5dc6d1`. Si ya usas el canal nightly no tienes que volver a importarla. Los paquetes estables de Reddit conservan su propia firma `52d64ebb2d5b4821`; conserva también [RedditRevival.pub](RedditRevival.pub).
+- Importa una vez [TwitterRevival.pub](twitter/TwitterRevival.pub) en **Settings → Trusted signing keys** si todavía no confías en ella; huella `a322e95aebe476d3`. Esta clave firma ahora ambos catálogos y el paquete de Twitter.
+- Actualiza desde **PLE → Browse → Refresh**, e instala Twitter Revival 0.1.2. Los paquetes de Reddit conservan sus firmas originales: estable `52d64ebb2d5b4821` ([RedditRevival.pub](RedditRevival.pub)) y nightly `07a7aad64c5dc6d1` ([RedditRevivalNightly.pub](nightly/RedditRevivalNightly.pub)). No elimines esas claves.
+- En Twitter 3.2.1, entra como invitado con usuario y contraseña `pleguest`. El acceso web oficial en los ajustes del tweak abre el navegador, pero no vincula la cuenta de X al cliente antiguo.
+- [Instrucciones y descargas](twitter/README.md) · [Paquete 0.1.2](twitter/packages/cl.revival.twitter-0.1.2.ple).
 
 El enlace anterior dedicado a Twitter sigue disponible por compatibilidad, pero no se necesita.
 
@@ -23,7 +20,7 @@ El enlace anterior dedicado a Twitter sigue disponible por compatibilidad, pero 
 
 **0.1.13-nightly.6** añade la carga automática de la portada, la vista en vivo, iconos, fotos y videos. Si ya tienes la nightly, actualízala en **PLE → Browse** y vuelve a abrir Reddit. Deja **Usar Redlisten** y **Prueba sin conexión** desactivados. El lector funciona sin clave.
 
-Para la primera instalación, desactiva el tweak estable, importa [RedditRevivalNightly.pub](nightly/RedditRevivalNightly.pub) en **Settings → Trusted signing keys** y comprueba la huella `07a7aad64c5dc6d1`. En **Browse → Add repository** pega la dirección del canal.
+Para la primera instalación, desactiva el tweak estable e importa [TwitterRevival.pub](twitter/TwitterRevival.pub) (catálogo, huella `a322e95aebe476d3`) y [RedditRevivalNightly.pub](nightly/RedditRevivalNightly.pub) (paquete nightly, huella `07a7aad64c5dc6d1`) en **Settings → Trusted signing keys**. En **Browse → Add repository** pega la dirección del canal.
 
 ```
 https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main/nightly

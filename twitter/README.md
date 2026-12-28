@@ -6,11 +6,9 @@ Tweak de lectura pública para Twitter **3.2.1 (158)** basado en RetroBird R17. 
 
 La versión 0.1.2 corrige el formato de respuesta de xAuth que rechazaba Twitter 3.2.1. El inicio local devuelve el token como texto plano y permite la verificación de perfil posterior.
 
-1. Descarga [Twitter Revival 0.1.2](packages/cl.revival.twitter-0.1.2.ple).
-2. En PLE, instala desde archivo y activa el tweak. Conserva la clave [TwitterRevival.pub](TwitterRevival.pub), huella `a322e95aebe476d3`. Si PLE ya confía en ella, no hace falta importarla nuevamente.
+1. Importa [TwitterRevival.pub](TwitterRevival.pub), huella `a322e95aebe476d3`, en **Settings → Trusted signing keys** si PLE aún no confía en ella. Los catálogos compartidos están firmados ahora con esta clave; conserva las claves previas de Reddit.
+2. En PLE, abre **Browse → Refresh** en tu repositorio habitual. Instala Twitter Revival 0.1.2 y activa el tweak. No necesitas añadir otro enlace ni reinstalar Twitter. Alternativamente, [descarga el paquete](packages/cl.revival.twitter-0.1.2.ple) e instálalo desde archivo.
 3. Abre Twitter 3.2.1 e inicia sesión con usuario **pleguest** y contraseña **pleguest**. Solo es una identidad local, no una cuenta X. No introduzcas tus credenciales reales en el APK antiguo.
-
-El catálogo común conserva 0.1.1 hasta que se recupere la clave de firma de ese catálogo. Quienes ya tenían el catálogo exclusivo de Twitter pueden actualizar desde él. Para todos los demás, la instalación desde archivo evita añadir otro repositorio y conserva la firma del tweak.
 
 ## Inicio de sesión web
 
