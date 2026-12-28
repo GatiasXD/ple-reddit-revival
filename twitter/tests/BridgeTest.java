@@ -1,0 +1,100 @@
+package cl.revival.twitter;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import net.ple.sdk.*;
+import net.ple.sdk.json.JsonReader;
+import org.json.*;
+
+public final class BridgeTest {
+    static final String POST="1900000000000000031";
+    static final String OTHER="1900000000000000021";
+    static final String REPLY="1900000000000000050";
+    static final ArrayList<String> calls=new ArrayList<String>();
+    static void check(boolean b,String msg){if(!b)throw new AssertionError(msg);}
+    static JSONObject author()throws Exception{return LegacyJson.obj("id","42","screen_name","TestUser","name","Test User","avatar_url","https://pbs.twimg.com/profile_images/42/a.jpg","description","Public bio","statuses",5,"followers",9,"following",3);}
+    static JSONObject status(String id,String text)throws Exception{return LegacyJson.obj("type","status","id",id,"author",author(),"text",text,"created_timestamp",1730000000,"media",LegacyJson.obj("photos",new JSONArray().put(LegacyJson.obj("url","https://pbs.twimg.com/media/aa.jpg")),"videos",new JSONArray().put(LegacyJson.obj("thumbnail_url","https://pbs.twimg.com/ext_tw_video_thumb/1/a.jpg","formats",new JSONArray().put(LegacyJson.obj("url","https://video.twimg.com/ext_tw_video/1/a.mp4","codec","h264","container","mp4","width",360,"height",240))))));}
+    static JSONObject linka(String id,String handle,String name,String body)throws Exception{return LegacyJson.obj("unique_id",id,"account_id",handle,"username",name,"text_post",body,"original_url","https://x.com/"+handle+"/status/"+id,"avatar_url","https://pbs.twimg.com/profile_images/42/a.jpg","published_at",1730000000000L,"media",LegacyJson.obj("media_url","https://pbs.twimg.com/media/aa.jpg","media_type","image"));}
+    static class Req implements Request {
+        final String path,method;final Map<String,String> q=new HashMap<String,String>();String body="",auth="";
+        Req(String method,String path){this.method=method;this.path=path;}
+        Req param(String k,String v){q.put(k,v);return this;}
+        public String method(){return method;}public String host(){return TwitterRevival.PATCHED;}public String scheme(){return "http";}
+        public String path(){return path;}public String rawQuery(){return "";}
+        public String queryParam(String n){return q.get(n);}public List<String> queryParams(String n){return q.containsKey(n)?Collections.singletonList(q.get(n)):Collections.<String>emptyList();}
+        public String pathParam(String n){return path.substring(path.lastIndexOf('/')+1);}
+        public String header(String n){return "Authorization".equals(n)?auth:null;}
+        public List<String> headers(String n){return Collections.emptyList();}public List<String> headerNames(){return Collections.emptyList();}
+        public long contentLength(){return body.length();}public InputStream body(){return new ByteArrayInputStream(body.getBytes());}
+        public String bodyAsString(){return body;}public JsonReader json(){throw new UnsupportedOperationException();}
+    }
+    static class Up implements UpstreamResponse{
+        final byte[] bytes;final String mime;final int code;Up(String s,String mime,int code)throws Exception{bytes=s.getBytes("UTF-8");this.mime=mime;this.code=code;}
+        public int statusCode(){return code;}public String header(String n){return "Content-Type".equalsIgnoreCase(n)?mime:null;}
+        public List<String> headers(String n){return Collections.emptyList();}public List<String> headerNames(){return Collections.emptyList();}
+        public long contentLength(){return bytes.length;}public InputStream body(){return new ByteArrayInputStream(bytes);}
+        public String bodyAsString()throws IOException{return new String(bytes,"UTF-8");}public JsonReader json(){throw new UnsupportedOperationException();}public void close(){}
+    }
+    static class Ctx implements TweakContext {
+        final Map<String,String> storageMap=new HashMap<String,String>();final Set<String> routes=new HashSet<String>();
+        public Router router(){return new Router(){
+            public void get(String h,String p,Handler a){route("GET",h,p,a);}public void post(String h,String p,Handler a){route("POST",h,p,a);}
+            public void put(String h,String p,Handler a){route("PUT",h,p,a);}public void delete(String h,String p,Handler a){route("DELETE",h,p,a);}
+            public void route(String m,String h,String p,Handler a){
+                check(routes.add(m+" "+h+p),"duplicate route: "+p);
+                check(p.matches("/(1|i|oauth|mobile_client_api|ple-twitter)/.*")||p.equals("/scribe"),"route scope "+p);
+            }
+        };}
+        public Settings settings(){return new Settings(){public String getString(String k){return "";}public boolean getBoolean(String k){return false;}public long getLong(String k){return 0;}public boolean isSet(String k){return true;}};}
+        public KeyValueStore storage(){return new KeyValueStore(){public String get(String k){return storageMap.get(k);}public void put(String k,String v){storageMap.put(k,v);}public void remove(String k){storageMap.remove(k);}public Set<String> keys(){return storageMap.keySet();}};}
+        public Logger log(){return new Logger(){public void debug(String m){}public void info(String m){}public void warn(String m){}public void warn(String m,Throwable t){}public void error(String m){}public void error(String m,Throwable t){}};}
+        public UpstreamClient upstream(){return new UpstreamClient(){public UpstreamResponse execute(UpstreamRequest r)throws IOException{
+            try{
+                String url=r.url();synchronized(calls){calls.add(url);}
+                for(String[] h:r.headerList())check(!h[0].equalsIgnoreCase("Authorization")&&!h[0].equalsIgnoreCase("Cookie"),"credential forwarding");
+                if(url.contains("/feed/twitter/search")){
+                    String q=URLDecoder.decode(url.split("q=")[1].split("&")[0],"UTF-8");
+                    String id=q.equals("Minecraft")?POST:Long.toString(1900000000000000100L+(q.hashCode()&0xFFFFFF));
+                    return new Up(new JSONArray().put(linka(id,"TestUser","Test User","Likes "+q)).put(linka(OTHER,"MinecraftOnly","Minecraft","A post about gardens")).toString(),"application/json",200);
+                }
+                if(url.toLowerCase(java.util.Locale.US).contains("/profile/testuser/statuses"))return new Up(LegacyJson.obj("code",200,"results",new JSONArray().put(status(POST,"Minecraft and Java")),"cursor",LegacyJson.obj("bottom","next")).toString(),"application/json",200);
+                if(url.contains("/profile/TestUser")||url.contains("/profile/testuser"))return new Up(LegacyJson.obj("code",200,"user",author()).toString(),"application/json",200);
+                if(url.contains("/status/"+POST))return new Up(LegacyJson.obj("code",200,"status",status(POST,"Minecraft and Java")).toString(),"application/json",200);
+                if(url.contains("/conversation/"+POST))return new Up(LegacyJson.obj("code",200,"status",status(POST,"root"),"replies",new JSONArray().put(status(REPLY,"reply")),"thread",new JSONArray()).toString(),"application/json",200);
+                if(url.startsWith("https://pbs.twimg.com/"))return new Up("IMAGE","image/jpeg",200);
+                if(url.startsWith("https://video.twimg.com/"))return new Up("VIDEO","video/mp4",200);
+                return new Up("","text/plain",404);
+            }catch(Exception e){throw new IOException(e.toString());}
+        }};}
+        public java.io.File dataDir(){return new java.io.File(".");}public int deviceSdkInt(){return 19;}public boolean isFeatureEnabled(String f){return true;}public RootAccess root(String f){return null;}
+        public void observePassthrough(String h,PassthroughObserver o){}public boolean notifyUser(String t,String s,String u){return false;}public void handleRawStream(String h,RawStreamHandler a){}public String installedPackagePath(String p){return null;}
+    }
+    static String text(Response r)throws Exception{
+        if(r.body()==null)return "";try{return new String(PublicSource.readBounded(r.body(),2000000),"UTF-8");}finally{r.body().close();}
+    }
+    public static void main(String[] args)throws Exception{
+        final Ctx c=new Ctx();TwitterRevival t=new TwitterRevival();t.onLoad(c);check(c.routes.size()>100,"missing routes");
+        Req bad=new Req("POST","/oauth/access_token").param("x_auth_username","other").param("x_auth_password","password");
+        check(t.handle(bad).statusCode()==401&&calls.isEmpty(),"real credential rejected");
+        Req login=new Req("POST","/oauth/access_token");login.body="x_auth_username=pleguest&x_auth_password=pleguest";
+        check(text(t.handle(login)).contains("ple-local-guest")&&calls.isEmpty(),"local session");
+        check(new JSONObject(text(t.handle(new Req("GET","/1/account/verify_credentials.json")))).getString("screen_name").equals("pleguest"),"guest profile");
+        Req write=new Req("POST","/1/statuses/update.json");check(t.handle(write).statusCode()==403&&calls.isEmpty(),"write denied");
+        JSONArray home=new JSONArray(text(t.handle(new Req("GET","/1/statuses/home_timeline.json"))));check(home.length()>=2,"dynamic home");
+        long max=home.getJSONObject(1).getLong("id");
+        JSONArray h2=new JSONArray(text(t.handle(new Req("GET","/1/statuses/home_timeline.json").param("max_id",Long.toString(max)).param("count","1"))));check(h2.getJSONObject(0).getLong("id")<=max,"home max_id");
+        JSONObject result=new JSONObject(text(t.handle(new Req("GET","/i/search.json").param("q","Minecraft"))));
+        JSONArray tweets=result.getJSONArray("statuses");check(tweets.length()==1&&tweets.getJSONObject(0).getString("id_str").equals(POST),"text search excludes account-name match");
+        JSONObject row=tweets.getJSONObject(0),user=row.getJSONObject("user");String uid=user.getString("id_str");
+        String avatar=new URL(user.getString("profile_image_url")).getPath();check(t.handle(new Req("GET",avatar)).statusCode()==200,"avatar gateway");
+        String picture=new URL(row.getJSONObject("entities").getJSONArray("media").getJSONObject(0).getString("media_url")).getPath();check(t.handle(new Req("GET",picture)).statusCode()==200,"picture gateway");
+        JSONObject pr=new JSONObject(text(t.handle(new Req("GET","/1/users/show.json").param("user_id",uid))));check(pr.getString("description").equals("Public bio"),"profile numeric mapping");
+        JSONArray tl=new JSONArray(text(t.handle(new Req("GET","/1/statuses/user_timeline.json").param("user_id",uid))));check(tl.length()==1,"profile timeline");
+        JSONObject detail=new JSONObject(text(t.handle(new Req("GET","/1/statuses/show/"+POST+".json"))));check(detail.getString("id_str").equals(POST),"status detail");
+        JSONArray urls=detail.getJSONObject("entities").getJSONArray("urls");String videoPath=new URL(urls.getJSONObject(0).getString("url")).getPath();Response video=t.handle(new Req("GET",videoPath));check(video.statusCode()==200&&text(video).equals("VIDEO"),"MP4 gateway");
+        JSONArray related=new JSONArray(text(t.handle(new Req("GET","/1/related_results/show/"+POST+".json"))));check(related.getJSONObject(0).getJSONArray("results").getJSONObject(0).getJSONObject("value").getString("id_str").equals(REPLY),"legacy replies wrapper");
+        TwitterRevival restart=new TwitterRevival();restart.onLoad(new Ctx(){@Override public KeyValueStore storage(){return c.storage();}});check(restart.handle(new Req("GET",picture)).statusCode()==200,"persistent image mapping");
+        check(TwitterRevival.allowed("https://127.0.0.1/admin",false).isEmpty(),"media allowlist");
+        System.out.println("PASS: "+c.routes.size()+" routes, local-only guest, home and max_id, text search, avatars, images, profile, timeline, status, MP4, replies, persisted media, rejected unsafe URLs.");
+    }
+}

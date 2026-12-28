@@ -1,0 +1,86 @@
+{
+  "formatVersion": 1,
+  "name": "Twitter Revival",
+  "generated": "2026-12-28T18:02:29Z",
+  "packages": [
+    {
+      "manifest": {
+        "formatVersion": 1,
+        "id": "cl.revival.twitter",
+        "name": "Twitter Revival",
+        "version": "0.1.0",
+        "author": {
+          "name": "TheLegacy31_07"
+        },
+        "description": "Puente de lectura pública para Twitter 3.2.1 basado en RetroBird R17. Inicio por temas, búsqueda por texto, perfiles, publicaciones y respuestas; imágenes mediante TLS de PLE. Invitado local sin cuenta X. Compatible en pruebas con el APK preloading suministrado.",
+        "sdkVersion": 1,
+        "android": {
+          "minSdk": 19
+        },
+        "targets": [
+          {
+            "package": "com.twitter.android",
+            "versionCodes": {
+              "min": 158,
+              "max": 158
+            }
+          }
+        ],
+        "entryPoint": "cl.revival.twitter.TwitterRevival",
+        "requires": [
+          "ca_trust"
+        ],
+        "intercept": [
+          {
+            "host": "twb.preloading.dev",
+            "schemes": [
+              "http",
+              "https"
+            ],
+            "paths": [
+              "/1/",
+              "/i/",
+              "/oauth/",
+              "/mobile_client_api/",
+              "/ple-twitter/",
+              "/scribe"
+            ],
+            "apps": [
+              "com.twitter.android"
+            ]
+          },
+          {
+            "host": "api.twitter.com",
+            "schemes": [
+              "http",
+              "https"
+            ],
+            "paths": [
+              "/1/",
+              "/i/",
+              "/oauth/",
+              "/mobile_client_api/",
+              "/ple-twitter/",
+              "/scribe"
+            ],
+            "apps": [
+              "com.twitter.android"
+            ]
+          }
+        ],
+        "settings": [
+          {
+            "key": "rssFallback",
+            "type": "bool",
+            "label": "Búsqueda RSS pública de respaldo",
+            "default": true,
+            "description": "Usa la búsqueda global de Nitter cuando el proveedor principal devuelve pocos resultados."
+          }
+        ]
+      },
+      "url": "packages/cl.revival.twitter-0.1.0.ple",
+      "size": 33926,
+      "sha256": "99c798173ab7bc95a1d1364d61999a3a4225d90e96e257bdfb6320781b5296bd"
+    }
+  ]
+}

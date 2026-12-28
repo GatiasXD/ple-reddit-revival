@@ -5,6 +5,14 @@ Tweak independiente de solo lectura. Esta edición experimental da prioridad al 
 Link del repositorio para PLE:
 https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 
+## Twitter Revival para PLE
+
+**Twitter Revival 0.1.0** es un tweak independiente de lectura pública para Twitter 3.2.1, basado en RetroBird R17. Se instala desde un canal separado de este mismo repositorio, sin sustituir Reddit Revival.
+
+- [Instrucciones de instalación y descargas](twitter/README.md)
+- Repositorio PLE: `https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main/twitter`
+- Clave pública: [TwitterRevival.pub](twitter/TwitterRevival.pub) · huella `a322e95aebe476d3`.
+
 ## Canal nightly para PLE
 
 **0.1.13-nightly.5** usa PullPush para la portada, los comentarios, las respuestas y la búsqueda de publicaciones. Las solicitudes a Arctic Shift se procesan por separado para que una conexión lenta deje libres las descargas de PullPush. Redlisten viene apagado. Si ya tienes la nightly, actualízala en **PLE → Browse** y vuelve a abrir Reddit.
