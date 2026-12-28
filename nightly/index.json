@@ -1,18 +1,18 @@
 {
   "formatVersion": 1,
   "name": "Reddit Revival Nightly",
-  "generated": "2026-12-28T18:07:11Z",
+  "generated": "2026-12-28T18:10:08Z",
   "packages": [
     {
       "manifest": {
         "formatVersion": 1,
         "id": "cl.revival.reddit.nightly",
         "name": "Reddit Revival Nightly",
-        "version": "0.1.13-nightly.5",
+        "version": "0.1.13-nightly.6",
         "author": {
           "name": "TheLegacy31_07"
         },
-        "description": "PullPush para portada, comentarios, respuestas y búsquedas. Las respuestas ya descargadas se reutilizan. Arctic Shift se consulta por separado. Redlisten es opcional.",
+        "description": "Portada automática, imágenes, videos e iconos de autores y comunidades. Busca !vivo en Reddit para ver las publicaciones a medida que llegan. Lector sin clave para Android 4.4.",
         "sdkVersion": 1,
         "android": {
           "minSdk": 19,
@@ -31,6 +31,25 @@
           "ca_trust"
         ],
         "intercept": [
+          {
+            "host": "reddit-revival.invalid"
+          },
+          {
+            "host": "v.redd.it",
+            "mode": "passthrough"
+          },
+          {
+            "host": "i.redditmedia.com",
+            "mode": "passthrough"
+          },
+          {
+            "host": "i.reddituploads.com",
+            "mode": "passthrough"
+          },
+          {
+            "host": "www.redditstatic.com",
+            "mode": "passthrough"
+          },
           {
             "host": "gateway.reddit.com"
           },
@@ -98,6 +117,20 @@
         ],
         "settings": [
           {
+            "key": "autoFeed",
+            "type": "bool",
+            "label": "Cargar la portada automáticamente",
+            "default": true,
+            "description": "Espera la primera descarga dentro de Reddit hasta 22 segundos. Para ver cada comunidad a medida que llega, busca !vivo y abre la vista en vivo."
+          },
+          {
+            "key": "publicIcons",
+            "type": "bool",
+            "label": "Iconos de comunidades y autores",
+            "default": true,
+            "description": "Usa las imágenes disponibles. Si faltan, consulta el perfil público al mostrar el icono y usa una inicial si no hay una foto accesible."
+          },
+          {
             "key": "useRedlisten",
             "type": "bool",
             "label": "Usar Redlisten",
@@ -164,9 +197,9 @@
           }
         ]
       },
-      "url": "packages/cl.revival.reddit.nightly-0.1.13-nightly.5.ple",
-      "size": 44173,
-      "sha256": "ab7cc1fcf97ab1c9976dc28e04e0f16537f73eaad8fd49e17579b3524aeb21c4"
+      "url": "packages/cl.revival.reddit.nightly-0.1.13-nightly.6.ple",
+      "size": 57691,
+      "sha256": "4b92b033198f8ee4ade4317deffc020ae63b12c7a59565c66e964d6dcb9d0432"
     },
     {
       "manifest": {

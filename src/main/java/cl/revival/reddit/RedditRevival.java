@@ -26,12 +26,19 @@ public final class RedditRevival extends AbstractTweak implements Handler {
     private final LinkedHashMap<String,Integer> pages=new LinkedHashMap<String,Integer>();
     private final LinkedHashMap<String,JSONObject> moreResults=new LinkedHashMap<String,JSONObject>();
     private Source source;
+    private Icons icons;
     private String defaults;
 
     @Override public void onLoad(TweakContext ctx)throws Exception{
         super.onLoad(ctx);
         source=new Source(ctx);
+        icons=new Icons(ctx);
         Router r=ctx.router();
+        r.get(Media.HOST,"/icon/u/{name}",this);
+        r.get(Media.HOST,"/icon/r/{name}",this);
+        r.get(Media.HOST,"/",this);
+        r.get(Media.HOST,"/feed/{page}",this);
+        r.get(Media.HOST,"/thread/{id}",this);
         for(String h:new String[]{GATE,OAUTH,API,WEB}){
             for(String path:new String[]{"/r/{sub}","/r/{sub}/{order}","/comments/{id}","/comments/{id}/{slug}",
                 "/comments/{id}/{slug}/{comment}","/comments/{id}//{comment}","/r/{sub}/comments/{id}",
@@ -81,7 +88,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
     }
     @Override public void onDisable(){clear();}
     @Override public void onUnload(){clear();}
-    private void clear(){if(source!=null)source.reset();synchronized(this){posts.clear();replies.clear();pages.clear();moreResults.clear();defaults=null;}}
+    private void clear(){if(source!=null)source.reset();if(icons!=null)icons.clear();synchronized(this){posts.clear();replies.clear();pages.clear();moreResults.clear();defaults=null;}}
 
     private String setting(String key){String value=context().settings().getString(key);return value==null?"":value.trim();}
     private boolean test(){return context().settings().getBoolean("selftest");}
@@ -98,6 +105,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
     @Override public Response handle(Request r){
         String p=clean(r.path());
         try{
+            if(Media.HOST.equals(r.host()))return live(r,p);
             if(p.equals("/api/morechildren"))return json(moreChildren(r));
             if(Find.suggests(p)&&("POST".equals(r.method())||"GET".equals(r.method()))){
                 String typed=Find.form(r);
@@ -122,6 +130,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             if(p.length()>512||p.contains("..")||p.indexOf('\\')>=0)return fail(400);
             if(isFeed(p))context().log().info("Solicitud de portada recibida");
             Object body=read(r,p);
+            if(body instanceof Response)return (Response)body;
             if(!threadId(p).isEmpty() && body instanceof JSONArray){
                 // Render on a detached copy because posts can be shared by several cached feeds.
                 JSONArray thread=new JSONArray(body.toString());
@@ -134,6 +143,8 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                     String id=post.optString("id");
                     if(validCommunity(sub) && id.matches("[a-z0-9]+") && !"RedditRevival".equalsIgnoreCase(sub)){
                         String base="https://old.reddit.com/r/"+sub+"/";
+                        String play=Media.playback(post);
+                        if(!play.isEmpty())appendWebLink(post,"selftext","Reproducir video",play);
                         appendWebLink(post,"selftext","Comentar en Reddit web",base+"comments/"+id+"/");
                         appendWebLink(post,"selftext","Publicar en r/"+sub,base+"submit");
                         addReplyLinks(comments.getJSONObject("data").getJSONArray("children"),id,sub);
@@ -148,6 +159,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             context().log().info("Reddit Revival · la descarga continúa en segundo plano");
             if(isFeed(p)){
                 try{
+                    if(!redlisten()&&context().settings().getBoolean("autoFeed"))return json(one(liveLink()));
                     return json(one(Models.local("Reddit Revival · Descargando. Desliza hacia abajo en unos segundos",
                         "Popular ya llega al lector. La fuente aún no ha respondido. Vuelve a Popular y desliza hacia abajo para ver las publicaciones. Si sigue igual en un minuto, revisa PLE → Logs o carga las vistas desde el PC.",false)));
                 }catch(Exception ignored){}
@@ -157,6 +169,9 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             int code=e instanceof Source.Failure?((Source.Failure)e).status:502;
             context().log().warn("Lectura no disponible · "+code+" · "+e.getClass().getSimpleName());
             if(isFeed(p)&&q(r,"after").length()==0){
+                if(!redlisten()&&context().settings().getBoolean("autoFeed")){
+                    try{return json(one(liveLink()));}catch(Exception ignored){}
+                }
                 String note=!redlisten()?"No se pudo cargar la portada archivada. Vuelve a Popular y desliza para actualizar. Si se repite, consulta PLE → Logs.":code==429?"La fuente ha alcanzado su límite. Espera antes de actualizar.":
                     (code==401||code==403)?"Revisa tu clave opcional de Redlisten o déjala vacía para usar el modo público.":
                     code==404?"La fuente no ofrece una vista de esta comunidad. Prueba Android o aww.":
@@ -276,6 +291,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             if(p.startsWith("/subreddits/"))return Find.communities("",knownNames(),null,false);
             return after.length()==0?one(row):Models.empty();
         }
+        if(id.equals("rrlive"))return Models.thread(liveLink(),null);
         if(id.equals("rrinfo")||id.equals("rrtest")||id.equals("rrweb")||id.equals("rrfind")||id.equals("rrend"))return cachedThread(id);
         String key=redlisten()?setting("key"):"";
         boolean expanded=key.length()>0;
@@ -360,6 +376,10 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                     boolean prefetchComments = context().settings().getBoolean("archiveDetails");
                     boolean discussions = prefetchComments && !redlisten() && page==0 &&
                         (pop || sub.isEmpty()) && ("hot".equals(sort)||"best".equals(sort));
+                    if(!redlisten() && context().settings().getBoolean("autoFeed") && "GET".equals(r.method())){
+                        Response deferred=waitForPage(group,page,pageGroup,prefetchComments,discussions);
+                        if(deferred!=null)return deferred;
+                    }
                     JSONArray rows;
                     try {
                         rows=source.archiveFeed(group.get(page),false);
@@ -370,35 +390,8 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                         discussions=false;
                     }
                     if(discussions)rows=source.includeDiscussions(group.get(page),rows);
-                    JSONArray out=new JSONArray();
-                    String last=null;
-                    for(int i=0;i<rows.length();i++){
-                        JSONObject raw=rows.optJSONObject(i);
-                        if(raw==null||!group.get(page).equalsIgnoreCase(raw.optString("subreddit"))||
-                           !raw.isNull("removed_by_category")||raw.optBoolean("over_18")||raw.optBoolean("quarantine")||
-                           !raw.optString("id").matches("[a-z0-9]{1,18}")||raw.isNull("title"))continue;
-                        JSONArray roots = raw.optJSONArray("_rr_roots");
-                        raw.remove("_rr_roots");
-                        Models.def(raw,"name","t3_"+raw.getString("id"));
-                        Models.fill(raw);
-                        Models.enrich(raw,raw);
-                        String body=Models.text(raw,"selftext","");
-                        if(!body.isEmpty())Models.def(raw,"selftext_html",Models.html(body));
-                        JSONObject row=Models.row("t3",raw);
-                        remember(row,roots==null?null:new JSONObject().put("_rr_roots",roots.toString()));
-                        out.put(row);last=raw.getString("name");
-                    }
-                    if(out.length()>0){
-                        for(int i=0;prefetchComments&&i<out.length();i++){
-                            JSONObject post=out.getJSONObject(i).getJSONObject("data");
-                            if(post.optInt("num_comments")>0){
-                                source.prefetchThread(post.getString("id"));
-                                break;
-                            }
-                        }
-                        return pageList(out,last,pageGroup,page,group.size());
-                    }
-                    if(!redlisten())return Models.empty();
+                    JSONObject result=renderFeed(rows,group,page,pageGroup,prefetchComments);
+                    if(!redlisten()||Find.rows(result).length()>0)return result;
                 }catch(Exception unavailable){if(!redlisten())throw unavailable;context().log().info("Portada de archivo pendiente");}
             }
             return preview(group.get(page),sort,false,pageGroup,page,group.size());
@@ -418,10 +411,14 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 try{return source.api("/user/"+user+"/"+tab,params(r,after),key);}catch(Exception unavailable){}
             }
             if(tab.equals("about")){
-                try{JSONObject profile=source.publicProfile(user);
-                    if(user.equalsIgnoreCase(profile.getJSONObject("data").optString("name")))return profile;
+                try{JSONObject profile=source.publicProfile(user),data=profile.getJSONObject("data");
+                    if(user.equalsIgnoreCase(data.optString("name"))){
+                        String photo=Media.profileIcon(data,true);
+                        data.put("icon_img",photo.isEmpty()?Media.icon(true,user):photo);
+                        return profile;
+                    }
                 }catch(Exception unavailable){}
-                return Models.row("t2",new JSONObject().put("name",user).put("icon_img","").put("is_employee",false)
+                return Models.row("t2",new JSONObject().put("name",user).put("icon_img",Media.icon(true,user)).put("is_employee",false)
                     .put("subreddit",Models.community("u_"+user,0,"").getJSONObject("data")));
             }
             if(!after.isEmpty())return Models.empty();
@@ -455,6 +452,118 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         String time=q(r,"t");
         return (after.length()>0?"&after="+Source.param(after):"")+(time.matches("hour|day|week|month|year|all")?"&t="+time:"");
     }
+    private JSONObject renderFeed(JSONArray rows,List<String> group,int page,String pageGroup,
+                                     boolean prefetchComments)throws Exception{
+        JSONArray out=new JSONArray();
+        String last=null;
+        for(int i=0;i<rows.length();i++){
+            JSONObject raw=rows.optJSONObject(i);
+            if(raw==null||!group.get(page).equalsIgnoreCase(raw.optString("subreddit"))||
+               !raw.isNull("removed_by_category")||raw.optBoolean("over_18")||raw.optBoolean("quarantine")||
+               !raw.optString("id").matches("[a-z0-9]{1,18}")||raw.isNull("title"))continue;
+            JSONArray roots = raw.optJSONArray("_rr_roots");
+            raw.remove("_rr_roots");
+            Models.def(raw,"name","t3_"+raw.getString("id"));
+            Models.fill(raw);
+            Models.enrich(raw,raw);
+            String body=Models.text(raw,"selftext","");
+            if(!body.isEmpty())Models.def(raw,"selftext_html",Models.html(body));
+            JSONObject row=Models.row("t3",raw);
+            remember(row,roots==null?null:new JSONObject().put("_rr_roots",roots.toString()));
+            out.put(row);last=raw.getString("name");
+        }
+        if(out.length()>0){
+            for(int i=0;prefetchComments&&i<out.length();i++){
+                JSONObject post=out.getJSONObject(i).getJSONObject("data");
+                if(post.optInt("num_comments")>0){
+                    source.prefetchThread(post.getString("id"));
+                    break;
+                }
+            }
+            return pageList(out,last,pageGroup,page,group.size());
+        }
+        return Models.empty();
+    }
+
+    private Response waitForPage(final List<String> group,final int page,final String pageGroup,
+                                 final boolean comments,final boolean discussions){
+        final String sub=group.get(page);
+        try{source.archiveFeed(sub,true);}catch(Exception starting){/* The task may already exist. */}
+        java.util.concurrent.FutureTask<String> task=source.feedTask(sub);
+        if(task==null)return null;
+        if(discussions)source.includeDiscussions(sub,new JSONArray());
+        return new FeedStream(task,new FeedStream.Render(){
+            public String listing(String data)throws Exception{
+                JSONArray rows=null;
+                if(data!=null)rows=new JSONObject(data).getJSONArray("data");
+                if(rows==null||rows.length()==0){
+                    try{rows=source.savedFeed(sub,new Source.Failure(503));}
+                    catch(Exception missing){rows=new JSONArray();}
+                }
+                if(discussions)rows=source.includeDiscussions(sub,rows);
+                JSONObject result=renderFeed(rows,group,page,pageGroup,comments);
+                if(page==0){
+                    JSONArray entries=Find.rows(result);
+                    if(entries.length()==0)return one(liveLink()).toString();
+                    if(data==null){
+                        // The saved posts are still usable. Keep the native pagination cursor
+                        // and offer the user a way to see later arrivals without a refresh.
+                        entries.put(liveLink());
+                    }
+                }
+                context().log().info("Portada automática · "+Find.rows(result).length()+" publicaciones");
+                return result.toString();
+            }
+        },22000).response();
+    }
+
+    private JSONObject liveLink()throws Exception{
+        String url=Media.BASE+"/";
+        JSONObject card=message("rrlive","Abrir la vista en vivo","Las comunidades aparecen a medida que se descargan.");
+        JSONObject data=card.getJSONObject("data");
+        data.put("url",url).put("is_self",false).put("domain",Media.HOST).put("post_hint","link");
+        appendWebLink(data,"selftext","Abrir la vista en vivo",url);
+        return card;
+    }
+
+    private Response live(Request request,String path)throws Exception{
+        if(!"GET".equals(request.method())&&!"HEAD".equals(request.method()))return Response.status(405);
+        if(path.matches("/icon/[ur]/[a-zA-Z0-9_-]{1,32}")){
+            return icons.get(path.startsWith("/icon/u/"),path.substring(8),"1".equals(q(request,"cached")));
+        }
+        if(path.isEmpty())return LivePage.response();
+        if(test()||redlisten())return Response.json(403,"{\"unavailable\":true}");
+        if(path.matches("/feed/[0-2]")){
+            int page=path.charAt(6)-'0';
+            List<String> group=communities("popular");
+            if(page>=group.size())return Response.status(404);
+            String sub=group.get(page);
+            boolean waiting=false,failed=false;
+            JSONArray rows;
+            try{rows=source.archiveFeed(sub,true);}
+            catch(Exception error){
+                waiting=error instanceof Source.Pending||error instanceof Source.Failure&&((Source.Failure)error).status==503;
+                failed=!waiting;
+                // Don't fill a live timeline with bundled samples while real posts are still coming.
+                try{rows=source.savedFeed(sub,error,!waiting);}catch(Exception missing){rows=new JSONArray();}
+            }
+            JSONObject listing=renderFeed(rows,group,page,"live|",false);
+            return json(LivePage.feed(Find.rows(listing),sub,group.size(),waiting,failed));
+        }
+        if(path.matches("/thread/[a-z0-9]{1,18}")){
+            String id=path.substring(8);
+            JSONObject post;
+            synchronized(this){post=posts.get(id);}
+            if(post==null || !context().settings().getBoolean("archiveDetails"))return Response.status(404);
+            try{
+                JSONArray rows=source.rows(ArchiveQuery.thread(id),0);
+                return json(LivePage.thread(Models.archiveThread(post,rows)));
+            }catch(Source.Pending loading){return Response.json(202,"{\"pending\":true}");}
+            catch(Exception error){return Response.status(503);}
+        }
+        return Response.status(404);
+    }
+
     private synchronized void remember(JSONObject post,JSONObject reply)throws Exception{
         String id=post.getJSONObject("data").getString("id");
         posts.remove(id);posts.put(id,post);
@@ -591,7 +700,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         String markup=Models.text(data,field+"_html","");
         if(markup.trim().isEmpty())markup=Models.html(plain);
         data.put(field,plain+"\n\n["+label+"]("+url+")");
-        data.put(field+"_html",markup+"<p><a href=\""+url+"\">"+label+"</a></p>");
+        data.put(field+"_html",markup+"<p><a href=\""+url.replace("&","&amp;")+"\">"+label+"</a></p>");
     }
 
     private static void addReplyLinks(JSONArray rows,String post,String sub)throws Exception{
@@ -745,6 +854,11 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         }
         if(!after.isEmpty()&&(!expanded||mixed))return mixed?new JSONArray().put(Models.empty()).put(Models.empty()):Models.empty();
         context().log().info(mixed?"Búsqueda combinada":community?"Búsqueda de comunidades":"Búsqueda de publicaciones");
+        if(term.equalsIgnoreCase("!vivo")){
+            if(!links)return Models.empty();
+            JSONObject list=one(liveLink());
+            return mixed?combined(term,Models.empty(),list):list;
+        }
         if(term.equalsIgnoreCase("!login")||term.equalsIgnoreCase("!cuenta")){
             if(!links)return Models.empty();
             boolean sent=notifyLogin();

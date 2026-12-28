@@ -105,7 +105,7 @@ final class Find {
             String sub=item.getString("display_name");
             if(names)result.put(sub);
             else result.put(new JSONObject().put("id",item.getString("name")).put("name",sub)
-                .put("subscriber_count",item.optInt("subscribers")).put("icon_img",""));
+                .put("subscriber_count",item.optInt("subscribers")).put("icon_img",item.optString("icon_img","")));
         }
         return new JSONObject().put(names?"names":"subreddits",result);
     }

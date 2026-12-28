@@ -47,7 +47,7 @@ final class Models {
             .put("subreddit_type","public").put("subscribers",members).put("accounts_active",0)
             .put("url","/r/"+sub+"/").put("description",desc).put("public_description",desc)
             .put("description_html",html(desc)).put("key_color","#ff4500").put("primary_color","#ff4500")
-            .put("icon_img","").put("banner_img","").put("header_img","")
+            .put("icon_img",Media.icon(false,sub)).put("community_icon",Media.icon(false,sub)).put("banner_img","").put("header_img","")
             .put("user_is_subscriber",false).put("over18",false).put("created_utc",0L));
     }
     static JSONObject post(String id,String sub,String path,String title,String body,long time,int score,int replies) throws Exception {
@@ -71,6 +71,7 @@ final class Models {
         def(o,"ups",o.optInt("score",0));def(o,"downs",0);def(o,"gilded",0);
         def(o,"likes",JSONObject.NULL);def(o,"num_comments",0);
         for (String k: new String[]{"over_18","archived","is_video","hidden","saved","stickied","spoiler","edited","promoted","quarantine","is_self","can_gild","can_mod_post","hide_score"}) def(o,k,false);
+        Media.decorate(o,true);
     }
     static JSONObject comment(JSONObject raw) throws Exception {
         JSONObject c=raw.optJSONObject("top_comment");
@@ -93,6 +94,8 @@ final class Models {
             p.optInt("score",0),p.optInt("comments",0));
         JSONObject d=item.getJSONObject("data");
         d.put("author",text(p,"author","[no disponible]"));
+        Media.copyIcons(d,p);
+        Media.decorate(d,true);
         String thumb=text(p,"thumbnail","");
         if(thumb.matches("https://(?:[ab]\\.thumbs\\.redditmedia\\.com|preview\\.redd\\.it|i\\.redd\\.it)/[A-Za-z0-9_./?=&%+-]+"))
             d.put("thumbnail",thumb);
@@ -100,31 +103,14 @@ final class Models {
     }
     static void enrich(JSONObject data,JSONObject raw)throws Exception {
         if(!raw.isNull("removed_by_category")||raw.optBoolean("over_18")||raw.optBoolean("quarantine"))return;
+        if(data!=raw)Media.copy(data,raw);
         data.put("author",text(raw,"author",data.optString("author")));
-        String thumb=text(raw,"thumbnail","").replace("&amp;","&");
-        if(imageUrl(thumb))data.put("thumbnail",thumb);
-        String url=text(raw,"url","").replace("&amp;","&");
-        JSONObject gallery=raw.optJSONObject("gallery_data"),meta=raw.optJSONObject("media_metadata");
-        JSONArray items=gallery==null?null:gallery.optJSONArray("items");
-        if(items!=null&&items.length()>0&&meta!=null&&items.optJSONObject(0)!=null){
-            JSONObject media=meta.optJSONObject(items.getJSONObject(0).optString("media_id"));
-            JSONObject first=media==null?null:media.optJSONObject("s");
-            if(first!=null)url=text(first,"u",url).replace("&amp;","&");
-        }
-        if(imageUrl(url)){
+        String url=Media.image(text(data,"url",""));
+        if(!url.isEmpty()&&!data.optBoolean("is_video")){
             data.put("url",url).put("domain",new URI(url).getHost()).put("is_self",false);
-            if(!imageUrl(thumb))data.put("thumbnail",url);
+            if(Media.image(data.optString("thumbnail")).isEmpty())data.put("thumbnail",url);
         }
-        JSONObject preview=raw.optJSONObject("preview");
-        if(preview!=null&&preview.optJSONArray("images")!=null)data.put("preview",preview);
-    }
-    private static boolean imageUrl(String url){
-        try{
-            URI u=new URI(url);
-            return "https".equals(u.getScheme())&&u.getUserInfo()==null&&u.getPort()==-1&&
-                ("i.redd.it".equals(u.getHost())||"preview.redd.it".equals(u.getHost())||"external-preview.redd.it".equals(u.getHost())||
-                 "a.thumbs.redditmedia.com".equals(u.getHost())||"b.thumbs.redditmedia.com".equals(u.getHost()));
-        }catch(Exception invalid){return false;}
+        if(data.has("subreddit_id"))Media.decorate(data,true);
     }
     static void ensureCommentHtml(JSONObject listing)throws Exception{
         JSONArray children=listing.getJSONObject("data").getJSONArray("children");
@@ -142,6 +128,7 @@ final class Models {
         }
     }
     static JSONObject commentRow(JSONObject raw) throws Exception {
+        Media.decorate(raw,false);
         raw.put("name","t1_"+raw.getString("id")).put("body_html",html(raw.getString("body"))).put("replies","");
         def(raw,"author","[deleted]");
         def(raw,"score",0);
@@ -225,6 +212,7 @@ final class Models {
                 .put("score",reply.optInt("score",0)).put("ups",reply.optInt("score",0)).put("downs",0)
                 .put("created_utc",d.optLong("created_utc")).put("depth",0).put("likes",JSONObject.NULL)
                 .put("edited",false).put("replies","").put("mod_reports",new JSONArray()).put("user_reports",new JSONArray());
+            Media.decorate(c,false);
             rows.put(row("t1",c));
         }
         return new JSONArray().put(list(new JSONArray().put(post),null)).put(list(rows,null));

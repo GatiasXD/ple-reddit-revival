@@ -45,6 +45,8 @@ public class ArchiveCheck {
             for(int i=0;i<settings.length();i++) {
                 JSONObject s = settings.getJSONObject(i); options.put(s.getString("key"),s.opt("default"));
             }
+            // The original timing tests exercise the immediate, single-response mode.
+            options.put("autoFeed",false);
             Settings vals = proxy(Settings.class, (p,m,a)->options.get((String)a[0]));
             KeyValueStore store = proxy(KeyValueStore.class, (p,m,a)->{
                 String key = (String)a[0];
@@ -303,7 +305,10 @@ public class ArchiveCheck {
         existing.get("/r/android/search","q","known");
         JSONArray partial=existing.thread("a1");
         check(entry(comments(partial),0).getString("id").equals("rrpreview"),"notice");
-        check(!partial.toString().contains("500")&&!partial.toString().contains("ProtocolException"),"error detail");
+        // The community color #ff4500 is metadata. Check the text and HTML the user actually sees.
+        JSONObject notice=entry(comments(partial),0);
+        String text=notice.getString("body")+notice.getString("body_html");
+        check(!text.contains("500")&&!text.contains("ProtocolException")&&!partial.toString().contains("HTTP 500"),"error detail");
         existing.thread("a1");
         check(existing.callsTo("comment/?")==1,"error backoff");
         Phone empty=new Phone(url->{

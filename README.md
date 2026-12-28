@@ -18,7 +18,7 @@ El enlace anterior dedicado a Twitter sigue disponible por compatibilidad, pero 
 
 ## Canal nightly para PLE
 
-**0.1.13-nightly.5** usa PullPush para la portada, los comentarios, las respuestas y la búsqueda de publicaciones. Las solicitudes a Arctic Shift se procesan por separado para que una conexión lenta deje libres las descargas de PullPush. Redlisten viene apagado. Si ya tienes la nightly, actualízala en **PLE → Browse** y vuelve a abrir Reddit.
+**0.1.13-nightly.6** añade la carga automática de la portada, la vista en vivo, iconos, fotos y videos. Si ya tienes la nightly, actualízala en **PLE → Browse** y vuelve a abrir Reddit. Deja **Usar Redlisten** y **Prueba sin conexión** desactivados. El lector funciona sin clave.
 
 Para la primera instalación, desactiva el tweak estable, importa [RedditRevivalNightly.pub](nightly/RedditRevivalNightly.pub) en **Settings → Trusted signing keys** y comprueba la huella `07a7aad64c5dc6d1`. En **Browse → Add repository** pega la dirección del canal.
 
@@ -28,9 +28,19 @@ https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main/nightly
 
 Instala **Reddit Revival Nightly**, actívalo y abre **Popular**. Para volver al canal estable, desactiva primero la nightly.
 
+### Ver las publicaciones a medida que llegan
+
+**Cargar la portada automáticamente** viene activado. Al entrar en **Popular**, **Inicio** o una comunidad, Reddit recibe cada página en un solo bloque. Si la descarga se completa en los primeros 22 segundos, el bloque aparece sin deslizar para actualizar. Si tarda más, el lector recurre a una copia cuando la tiene y ofrece un enlace a la vista en vivo en la primera página. PLE no puede añadir elementos a una lista que la aplicación ya dibujó.
+
+Para ver la carga por comunidades, busca `!vivo` en Reddit y toca **Abrir la vista en vivo**. Se abre una página local del tweak que muestra las publicaciones de las comunidades de **Popular** en cuanto llegan, sin cerrar los comentarios abiertos. Configura hasta tres comunidades en PLE. La página necesita que PLE esté activo y gestione las conexiones del navegador que la abre. Cuando termina la carga, deja de consultar.
+
+**Iconos de comunidades y autores** viene activado. El lector usa la foto archivada cuando la tiene. Si falta, consulta el perfil público de Reddit al mostrar el icono. Si el perfil es inaccesible o tarda, muestra una inicial. Puedes desactivar las consultas de fotos en PLE. La aplicación de 2018 solo muestra iconos en algunas pantallas. La vista en vivo los coloca junto a la comunidad y el autor de cada publicación y junto al autor de cada respuesta.
+
+La vista en vivo carga las miniaturas cerca de la pantalla. Toca una imagen para abrirla o usa los controles del video. También puedes probar **Abrir video**. Los archivos pueden contener solo la portada de una galería o carecer de un enlace reproducible. Algunos MP4 de Reddit guardan el sonido en una pista separada y se reproducen en silencio.
+
 ### Lectura y búsqueda en la nightly
 
-En **Popular**, con el orden **Hot** y la carga de comentarios activada, el lector consulta en segundo plano las conversaciones de la primera comunidad configurada. Desliza hacia abajo para actualizar. Pueden aparecer hasta dos hilos con la etiqueta **Con comentarios · archivo** además de las publicaciones recientes. Al abrirlos puedes leer los comentarios ya recibidos mientras se consulta el resto del hilo. **New** conserva solo la lista reciente.
+En **Popular**, con el orden **Hot** y la carga de comentarios activada, el lector consulta en segundo plano las conversaciones de la primera comunidad configurada. Pueden aparecer hasta dos hilos con la etiqueta **Con comentarios · archivo** además de las publicaciones recientes. Al abrirlos puedes leer los comentarios ya recibidos mientras se consulta el resto del hilo. **New** conserva solo la lista reciente.
 
 El lector consulta hasta 25 comentarios al abrir un hilo. Al expandir las respuestas, reutiliza las que ya tiene en memoria y pide solo las que faltan, en grupos de hasta 25. Ordena los comentarios para que cada respuesta aparezca después de su comentario padre. La cifra de comentarios de la publicación puede superar lo que tienen los archivos.
 
@@ -38,7 +48,7 @@ Si PullPush devuelve una lista vacía o falla la conexión, el lector intenta re
 
 Con **Buscar publicaciones en línea** activado, el lector envía la búsqueda confirmada a PullPush y, si hace falta, a Arctic Shift. Busca en la comunidad abierta o en las comunidades configuradas en **Popular** y muestra hasta 20 publicaciones. Escribe `r/Minecraft` para ver publicaciones de una comunidad concreta. El historial y las sugerencias mientras escribes se gestionan en el teléfono.
 
-El lector espera hasta 1,7 segundos por pantalla para las consultas de archivo. Si la conexión tarda más, vuelve a abrir el hilo o repite la búsqueda pasados unos segundos. Reddit 2.26.1 necesita esa acción para mostrar los resultados recibidos en segundo plano. Si abriste un enlace directo, el lector también solicita los comentarios al recibir la publicación, aunque hayas salido del hilo.
+En los hilos y las búsquedas de la interfaz original, el lector espera hasta 1,7 segundos por consulta. Si la conexión tarda más, vuelve a abrir el hilo o repite la búsqueda pasados unos segundos. En la vista en vivo, el botón **Comentarios** espera automáticamente las respuestas que se están descargando.
 
 Puedes consultar los paquetes anteriores en [nightly/oldversions](nightly/oldversions/).
 

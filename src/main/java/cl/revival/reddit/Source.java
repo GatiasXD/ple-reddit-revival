@@ -27,7 +27,7 @@ import org.json.JSONObject;
 import org.json.JSONTokener;
 
 final class Source {
-    static final String VERSION="0.1.13-nightly.5";
+    static final String VERSION="0.1.13-nightly.6";
     static final String AGENT="RedditRevival/"+VERSION+" (PROJECT Legacy reader)";
     static final class Failure extends IOException {
         private static final long serialVersionUID=1;
@@ -363,6 +363,7 @@ final class Source {
                 JSONObject keep=new JSONObject();
                 for(String field:FEED_FIELDS)if(!row.isNull(field))keep.put(field,row.get(field));
                 if(keep.has("selftext"))keep.put("selftext",Models.clip(keep.optString("selftext"),1600));
+                Media.copy(keep,row);
                 compact.put(keep);
             }
             content=new JSONObject().put("data",compact).toString();
@@ -557,21 +558,30 @@ final class Source {
             return new JSONObject(data).getJSONArray("data");
         }catch(Exception unavailable){
             if(warm)throw unavailable;
-            String saved=known(sub)?ctx.storage().get("feed-"+sub):null;
-            if(saved!=null){
-                int split=saved.indexOf('\n');
-                try{
-                    long age=System.currentTimeMillis()-Long.parseLong(saved.substring(0,split));
-                    if(age>=0 && age<RETAIN){
-                        JSONArray rows=new JSONObject(saved.substring(split+1)).getJSONArray("data");
-                        for(int i=0;i<rows.length();i++)rows.getJSONObject(i).put("link_flair_text","Copia guardada");
-                        return rows;
-                    }
-                }catch(Exception malformed){ctx.log().warn("Copia de portada ilegible");}
-            }
-            if("aww".equals(sub))return new JSONArray(SAMPLE_AWW);
-            throw unavailable;
+            return savedFeed(sub,unavailable);
         }
+    }
+    synchronized FutureTask<String> feedTask(String sub){
+        return inFlight.get(FEED_URL+sub+"&size=8");
+    }
+    JSONArray savedFeed(String sub,Exception unavailable)throws Exception{
+        return savedFeed(sub,unavailable,true);
+    }
+    JSONArray savedFeed(String sub,Exception unavailable,boolean allowSample)throws Exception{
+        String saved=known(sub)?ctx.storage().get("feed-"+sub):null;
+        if(saved!=null){
+            int split=saved.indexOf('\n');
+            try{
+                long age=System.currentTimeMillis()-Long.parseLong(saved.substring(0,split));
+                if(age>=0 && age<RETAIN){
+                    JSONArray rows=new JSONObject(saved.substring(split+1)).getJSONArray("data");
+                    for(int i=0;i<rows.length();i++)rows.getJSONObject(i).put("link_flair_text","Copia guardada");
+                    return rows;
+                }
+            }catch(Exception malformed){ctx.log().warn("Copia de portada ilegible");}
+        }
+        if(allowSample&&"aww".equals(sub))return new JSONArray(SAMPLE_AWW);
+        throw unavailable;
     }
     JSONObject publicProfile(String user)throws Exception{
         if(!user.matches("[A-Za-z0-9_-]{1,32}"))throw new Failure(400);
@@ -601,7 +611,7 @@ final class Source {
         }else normalize((JSONObject)value);
         return value;
     }
-    private static void boundDepth(String data)throws IOException{
+    static void boundDepth(String data)throws IOException{
         // Bound nesting before Android 4.4's recursive JSON parser runs.
         boolean quoted=false; int depth=0;
         for(int i=0;i<data.length();i++){

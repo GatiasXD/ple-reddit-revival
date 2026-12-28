@@ -185,13 +185,12 @@ final class ArchiveQuery {
                 String parentId = link.equals(fullname(parent, "t3_")) ? link : fullname(parent, "t1_");
                 if (parentId.isEmpty() || parentId.equals(name)) continue;
                 row.put("link_id", link).put("parent_id", parentId);
+                Media.copyIcons(row,raw);
                 if (parentId.equals(link)) hasRoot = true;
             } else {
                 if (!(row.opt("title") instanceof String) || !RedditRevival.validSub(row.optString("subreddit"))) continue;
-                Models.enrich(row, raw);
-                // Preserve the thumbnail and selected gallery URL if a preview is unusually large.
-                JSONObject preview = row.optJSONObject("preview");
-                if (preview != null && preview.toString().length() > 4096) row.remove("preview");
+                Media.copy(row,raw);
+                Models.enrich(row,row);
             }
             if (seen.add(id)) output.put(row);
         }

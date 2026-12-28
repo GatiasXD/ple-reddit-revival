@@ -26,6 +26,25 @@
   ],
   "intercept": [
     {
+      "host": "reddit-revival.invalid"
+    },
+    {
+      "host": "v.redd.it",
+      "mode": "passthrough"
+    },
+    {
+      "host": "i.redditmedia.com",
+      "mode": "passthrough"
+    },
+    {
+      "host": "i.reddituploads.com",
+      "mode": "passthrough"
+    },
+    {
+      "host": "www.redditstatic.com",
+      "mode": "passthrough"
+    },
+    {
       "host": "gateway.reddit.com"
     },
     {
@@ -91,6 +110,20 @@
     }
   ],
   "settings": [
+    {
+      "key": "autoFeed",
+      "type": "bool",
+      "label": "Cargar la portada automáticamente",
+      "default": true,
+      "description": "Espera la primera descarga dentro de Reddit hasta 22 segundos. Para ver cada comunidad a medida que llega, busca !vivo y abre la vista en vivo."
+    },
+    {
+      "key": "publicIcons",
+      "type": "bool",
+      "label": "Iconos de comunidades y autores",
+      "default": true,
+      "description": "Usa las imágenes disponibles. Si faltan, consulta el perfil público al mostrar el icono y usa una inicial si no hay una foto accesible."
+    },
     {
       "key": "useRedlisten",
       "type": "bool",
