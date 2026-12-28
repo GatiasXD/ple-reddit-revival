@@ -6,10 +6,14 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -23,7 +27,7 @@ import org.json.JSONObject;
 import org.json.JSONTokener;
 
 final class Source {
-    static final String VERSION="0.1.13-nightly.4";
+    static final String VERSION="0.1.13-nightly.5";
     static final String AGENT="RedditRevival/"+VERSION+" (PROJECT Legacy reader)";
     static final class Failure extends IOException {
         private static final long serialVersionUID=1;
@@ -45,6 +49,10 @@ final class Source {
     private final TweakContext ctx;
     private final LinkedHashMap<String,Entry> cache = new LinkedHashMap<String,Entry>(16,0.75f,true);
     private final HashMap<String,FutureTask<String>> inFlight=new HashMap<String,FutureTask<String>>();
+    // Serial, bounded backup queue. A stuck redirect must never take a PullPush slot.
+    private final LinkedHashMap<String,FutureTask<String>> backups=new LinkedHashMap<String,FutureTask<String>>();
+    private final Set<String> emptyOnPullPush=new HashSet<String>();
+    private long backupStarted;
     private final LinkedHashMap<String,Long> failed=new LinkedHashMap<String,Long>();
     private final Map<String,Long> blocked = new HashMap<String,Long>();
     private volatile int generation;
@@ -52,8 +60,11 @@ final class Source {
     Source(TweakContext c){ctx=c;}
     synchronized void reset(){
         generation++;
-        for(FutureTask<String> task:new java.util.ArrayList<FutureTask<String>>(inFlight.values()))task.cancel(true);
-        inFlight.clear();failed.clear();cache.clear();used=0;
+        List<FutureTask<String>> stop=new ArrayList<FutureTask<String>>(inFlight.values());
+        stop.addAll(backups.values());
+        inFlight.clear();backups.clear();emptyOnPullPush.clear();
+        for(FutureTask<String> task:stop)task.cancel(true);
+        failed.clear();cache.clear();used=0;
         blocked.clear();
     }
     static String read(InputStream in,int limit) throws IOException {
@@ -86,6 +97,40 @@ final class Source {
         return new JSONArray(load(query.pullUrl, null, null, query, deadline));
     }
 
+    Map<String,JSONObject> cachedComments(String postId, Set<String> wanted) throws Exception {
+        String url=ArchiveQuery.thread(postId).pullUrl;
+        String prefix=ArchiveQuery.PULL+"comment/?ids=";
+        List<String> pages=new ArrayList<String>();
+        synchronized(this){
+            long now=System.currentTimeMillis();
+            Entry hit=cache.get(url);
+            if(hit!=null && hit.expires>now)pages.add(hit.data);
+            // A later tap can request a different subset of an earlier batch.
+            for(Map.Entry<String,Entry> page:cache.entrySet()){
+                String path=page.getKey();
+                if(!path.startsWith(prefix)||page.getValue().expires<=now)continue;
+                int end=path.indexOf('&',prefix.length());
+                if(end<0)continue;
+                for(String id:path.substring(prefix.length(),end).split(",")){
+                    if(wanted.contains(id)){pages.add(page.getValue().data);break;}
+                }
+            }
+        }
+        // Parse outside the cache lock. Never return mutable state shared with another screen.
+        Map<String,JSONObject> found=new LinkedHashMap<String,JSONObject>();
+        String link="t3_"+postId;
+        for(String page:pages){
+            JSONArray rows=new JSONArray(page);
+            for(int i=0;i<rows.length();i++){
+                JSONObject row=rows.getJSONObject(i);
+                String id=row.optString("id");
+                if(wanted.contains(id)&&link.equals(row.optString("link_id"))&&!found.containsKey(id))found.put(id,row);
+            }
+            if(found.size()==wanted.size())break;
+        }
+        return found;
+    }
+
     private String load(String url, String key, String persist, boolean warm) throws Exception {
         int wait = MAX_WAIT_MS;
         if (url.startsWith("https://redlisten.com/reddit/")) wait = 1500;
@@ -94,7 +139,15 @@ final class Source {
         return load(url, key, persist, null, warm ? 0 : System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(wait));
     }
 
-    // One worker per logical query, including any secondary lookup. No network I/O under the lock.
+    private void start(FutureTask<String> task, boolean backup) {
+        if (backup) backupStarted = System.nanoTime();
+        Thread worker=new Thread(task,backup?"Revival-backup":"Revival-reader");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    // A worker that hands its request to the backup queue returns null. Only the final
+    // result is cached, under the original logical key, so late data cannot be overwritten.
     private String load(final String url, final String key, final String persist, final ArchiveQuery query,
                         long deadline) throws Exception {
         boolean openThread = query != null ? query.comments : url.startsWith("https://api.redlisten.com/comments/");
@@ -105,43 +158,94 @@ final class Source {
             if(hit!=null&&hit.expires>now)return hit.data;
             Long retry=failed.get(url);
             if(retry!=null&&Math.abs(retry.longValue())>now)throw new Failure(retry.longValue()<0?202:503);
-            task=inFlight.get(url);
-            if(task==null){
-                // Two background tasks, up to three search communities and one tap on a thread.
-                int limit = query == null || query.isDiscussionList() ? 2 : 5;
-                if (openThread && deadline != 0) limit = 6;
-                if(inFlight.size()>=limit)throw new Failure(503);
-                final int gen=generation;
-                task=new FutureTask<String>(new Callable<String>(){
-                    public String call()throws Exception{
-                        try{return download(url,key,persist,query,gen);}
-                        catch(Exception ex){
-                            synchronized(Source.this){
-                                if(gen==generation){
-                                    boolean computing=ex instanceof Failure&&((Failure)ex).status==202;
-                                    if(computing||query!=null||!(ex instanceof Failure)){
-                                        failed.put(url,Long.valueOf(computing?-(System.currentTimeMillis()+60000L):System.currentTimeMillis()+10000L));
-                                        if(failed.size()>12)failed.remove(failed.keySet().iterator().next());
-                                    }
-                                    int status=ex instanceof Failure?((Failure)ex).status:502;
-                                    ctx.log().warn("Descarga pendiente de reintento · "+status+" · "+ex.getClass().getSimpleName());
-                                }
-                            }
-                            throw ex;
-                        }
-                    }
-                }){
-                    @Override protected void done(){
-                        synchronized(Source.this){if(inFlight.get(url)==this)inFlight.remove(url);}
-                    }
-                };
-                inFlight.put(url,task);
-                Thread thread=new Thread(task,"Revival-reader");
-                thread.setDaemon(true);
-                thread.start();
+            if(backups.containsKey(url)) task=null;
+            else {
+                task=inFlight.get(url);
+                if(task==null){
+                    int limit = query == null || query.isDiscussionList() ? 2 : 5;
+                    if (openThread && deadline != 0) limit = 6;
+                    if(inFlight.size()>=limit)throw new Failure(503);
+                    task=schedule(url,key,persist,query,false,false);
+                }
             }
         }
         if(deadline==0)throw new Pending();
+        if(task!=null){
+            String data=await(task,deadline);
+            if(data!=null)return data;
+        }
+        boolean confirmedEmpty;
+        synchronized(this){
+            // Completion can race the handoff. A finished backup has already stored its result.
+            Entry ready=cache.get(url);
+            if(ready!=null&&ready.expires>System.currentTimeMillis())return ready.data;
+            task=backups.get(url);
+            if(task==null)throw new Failure(503);
+            confirmedEmpty=emptyOnPullPush.contains(url);
+            // All lookups behind the same slow backup share one grace period.
+            long grace=backupStarted+TimeUnit.MILLISECONDS.toNanos(350);
+            if(grace-deadline<0)deadline=grace;
+        }
+        try{return await(task,deadline);}
+        catch(Pending late){
+            // A real empty listing ends the old client's spinner. The worker can still populate
+            // the cache for a refresh. Keep the retry notice for transport failures and cold links.
+            if(confirmedEmpty && query!=null && query.warmThread==null)return "[]";
+            throw late;
+        }
+    }
+
+    private FutureTask<String> schedule(final String url,final String key,final String persist,
+                                        final ArchiveQuery query,final boolean backup,final boolean emptyPrimary){
+        final int gen=generation;
+        final Map<String,FutureTask<String>> jobs=backup?backups:inFlight;
+        FutureTask<String> task=new FutureTask<String>(new Callable<String>(){
+            public String call()throws Exception{
+                try{return download(url,key,persist,query,gen,backup,emptyPrimary);}
+                catch(Exception ex){
+                    synchronized(Source.this){
+                        if(gen==generation){
+                            boolean computing=ex instanceof Failure&&((Failure)ex).status==202;
+                            if(computing||query!=null||!(ex instanceof Failure)){
+                                failed.put(url,Long.valueOf(computing?-(System.currentTimeMillis()+60000L):System.currentTimeMillis()+10000L));
+                                if(failed.size()>12)failed.remove(failed.keySet().iterator().next());
+                            }
+                            int status=ex instanceof Failure?((Failure)ex).status:502;
+                            ctx.log().warn("Descarga pendiente de reintento · "+status+" · "+ex.getClass().getSimpleName());
+                        }
+                    }
+                    throw ex;
+                }
+            }
+        }){
+            @Override protected void done(){
+                synchronized(Source.this){
+                    if(jobs.get(url)!=this)return;
+                    jobs.remove(url);
+                    if(backup){
+                        emptyOnPullPush.remove(url);
+                        if(!jobs.isEmpty())start(jobs.values().iterator().next(),true);
+                    }
+                    // A direct link was explicitly opened, even if Reddit has since given up
+                    // waiting. Start its comments after releasing the post's own slot.
+                    if(query!=null && query.warmThread!=null){
+                        Entry post=cache.get(url);
+                        if(post!=null && post.expires>System.currentTimeMillis() && !"[]".equals(post.data)
+                                && ctx.settings().getBoolean("archiveDetails")){
+                            try{prefetch(ArchiveQuery.thread(query.warmThread));}
+                            catch(Exception ignored){/* The next tap can try again. */}
+                        }
+                    }
+                }
+            }
+        };
+        jobs.put(url,task);
+        if(backup&&emptyPrimary)emptyOnPullPush.add(url);
+        if(!backup||jobs.size()==1)start(task,backup);
+        return task;
+    }
+
+    private static String await(FutureTask<String> task,long deadline)throws Exception{
         try{
             return task.get(Math.max(0L,deadline-System.nanoTime()),TimeUnit.NANOSECONDS);
         }
@@ -216,7 +320,19 @@ final class Source {
             }
             ctx.log().info("PullPush · consulta no disponible · " + failure.getClass().getSimpleName());
         }
-        if (gen != generation || Thread.currentThread().isInterrupted()) throw new IOException("stopped");
+        synchronized(this) {
+            if (gen != generation || Thread.currentThread().isInterrupted()) throw new IOException("stopped");
+            Long until=blocked.get(java.net.URI.create(query.arcticUrl).getHost());
+            if (backups.size()>=4 || (until!=null && until>System.currentTimeMillis())) {
+                if (primary!=null) return primary;
+                throw new Failure(503);
+            }
+            schedule(query.pullUrl,null,null,query,true,primary!=null);
+        }
+        return null;
+    }
+
+    private String fallback(ArchiveQuery query,int gen,boolean emptyPrimary)throws Exception{
         try {
             return archivePage(query, query.arcticUrl, gen);
         } catch (Exception failure) {
@@ -225,15 +341,18 @@ final class Source {
             if (status >= 500 || (status >= 300 && status < 400)) {
                 pause(java.net.URI.create(query.arcticUrl).getHost(), gen, 120000L);
             }
-            if (primary != null) return primary;
+            if (emptyPrimary) return "[]";
             throw failure;
         }
     }
 
     // No incoming headers, device identifiers or request bodies enter this client.
-    private String download(String url,String key,String persist,ArchiveQuery query,int gen)throws Exception{
+    private String download(String url,String key,String persist,ArchiveQuery query,int gen,
+                            boolean backup,boolean emptyPrimary)throws Exception{
         boolean paid=key!=null;
-        String content = query == null ? request(url,key,persist,gen) : archive(query,gen);
+        String content = query == null ? request(url,key,persist,gen) :
+            backup ? fallback(query,gen,emptyPrimary) : archive(query,gen);
+        if(content==null)return null;
         boundDepth(content);
         if(query==null && url.startsWith(FEED_URL)){
             JSONArray raw=new JSONObject(content).getJSONArray("data"), compact=new JSONArray();

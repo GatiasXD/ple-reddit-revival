@@ -480,7 +480,163 @@ public class ArchiveCheck {
         } finally { release.countDown();pool.shutdownNow(); }
         System.out.println("Two background tasks, all three search scopes and a tapped thread completed concurrently.");
     }
+    static void stalledBackup()throws Exception{
+        CountDownLatch release=new CountDownLatch(1);
+        Phone app=new Phone(url->{
+            if(url.startsWith(ArchiveQuery.ARCTIC)){
+                release.await(10,TimeUnit.SECONDS);
+                throw new ProtocolException("Too many follow-up requests: 21");
+            }
+            if(url.contains("q=visible")){
+                String sub=url.split("subreddit=")[1].split("&")[0];
+                return ok(response(entryJson("ok"+sub,sub,"visible")));
+            }
+            if(url.contains("link_id=okandroid"))return ok(response(comment("t3_okandroid","c","t3_okandroid","available")));
+            return ok(response());
+        });
+        try{
+            long start=System.nanoTime();
+            app.search("absent1");
+            app.search("absent2");
+            JSONArray hits=rows(app.search("visible"));
+            check(hits.length()==3&&app.callsTo("q=visible")==3,"blocked primary searches "+app.requests);
+            check(app.callsTo("arctic-shift")==1,"parallel backup calls");
+            check(entry(comments(app.thread("okandroid")),0).getString("id").equals("c"),"no active thread");
+            check(elapsed(start)<1300,"redirect occupied foreground");
+        }finally{release.countDown();}
+        Thread.sleep(100);
+        check(app.callsTo("arctic-shift")==1,"queued lookups ignored backoff");
+        System.out.println("A stalled backup cannot consume PullPush slots or multiply redirects.");
+    }
+    static void lateBackup()throws Exception{
+        CountDownLatch finish=new CountDownLatch(1);
+        Phone app=new Phone(url->{
+            if(url.contains("submission/"))return ok(response(entryJson("a1","android","post")));
+            if(url.contains("comment/"))return ok(response());
+            finish.await(4,TimeUnit.SECONDS);
+            return ok(response(comment("t3_a1","c","t3_a1","late")));
+        });
+        try{
+            long start=System.nanoTime();
+            check(comments(app.thread("a1")).length()==0,"expected empty response");
+            check(comments(app.thread("a1")).length()==0,"busy on second tap");
+            check(elapsed(start)<1000,"hung fallback");
+        }finally{finish.countDown();}
+        JSONArray tree=comments(app.thread("a1"));
+        for(int i=0;i<20&&tree.length()==0;i++){
+            Thread.sleep(25);
+            tree=comments(app.thread("a1"));
+        }
+        check(entry(tree,0).getString("id").equals("c"),"late backup lost");
+        check(app.requests.size()==3,"duplicate download "+app.requests);
+        System.out.println("Empty primary ends loading and a late backup remains readable.");
+    }
+    static void cachedReplies()throws Exception{
+        Phone app=new Phone(url->{
+            if(url.contains("submission/"))return ok(response(entryJson("a1","android","post")));
+            if(url.contains("link_id=a1"))return ok(response(
+                comment("t3_a1","a","t3_a1","parent"),comment("t3_a1","b","t1_a","reply")));
+            if(url.contains("ids=c"))return ok(response(comment("t3_a1","c","t1_b","new")));
+            throw new IOException("offline");
+        });
+        app.thread("a1");
+        int original=app.requests.size();
+        JSONArray existing=things((JSONObject)app.invoke("/api/morechildren/.json","link_id=t3_a1&children=t1_b%2Ca%2Cb"));
+        check(existing.length()==2&&"a".equals(entry(existing,0).getString("id")),"reply order");
+        check("b".equals(entry(existing,1).getString("id"))&&app.requests.size()==original,"redownloaded comments");
+        JSONArray mixed=things((JSONObject)app.get("/api/morechildren","link_id","t3_a1","children","c,b,a"));
+        check(mixed.length()==3&&entry(mixed,2).getString("id").equals("c"),"mixed cache");
+        check(app.callsTo("ids=c&size=1")==1&&app.requests.size()==original+1,"requested more than missing children");
+        String[] invalid={"b,%","b,","t3_b","",String.join(",",Collections.nCopies(101,"b"))};
+        for(String ids:invalid)check(things((JSONObject)app.invoke("/api/morechildren","link_id=t3_a1&children="+ids)).length()==0,"bad children");
+        check(app.requests.size()==original+1,"invalid requests reached server");
+        JSONObject unrelated=(JSONObject)app.get("/api/morechildren","link_id","t3_other","children","a,b");
+        check(things(unrelated).length()==0,"cached replies from different post");
+        System.out.println("Cached expansion is ordered, isolated by post and fetches only missing IDs.");
+    }
+    static void lateLink()throws Exception{
+        CountDownLatch allowPost=new CountDownLatch(1), finishSearch=new CountDownLatch(1);
+        CountDownLatch fetching=new CountDownLatch(1), replies=new CountDownLatch(1);
+        Phone app=new Phone(url->{
+            if(url.contains("q=topic")){
+                fetching.countDown();
+                finishSearch.await(6,TimeUnit.SECONDS);
+                return ok(response(entryJson("other","android","topic")));
+            }
+            if(url.contains("link_id=a1")){
+                replies.countDown();
+                return ok(response(comment("t3_a1","c","t3_a1","ok")));
+            }
+            allowPost.await(6,TimeUnit.SECONDS);
+            return ok(response(entryJson("a1","android","slow post")));
+        });
+        ExecutorService pool=Executors.newSingleThreadExecutor();
+        try{
+            JSONArray first=app.thread("a1");
+            check(comments(first).length()==0,"unexpected cold reply");
+            Future<Object> waiting=pool.submit(()->app.get("/r/android/search","q","topic"));
+            check(fetching.await(1,TimeUnit.SECONDS),"search not started");
+            allowPost.countDown();
+            check(replies.await(1,TimeUnit.SECONDS),"search blocked comments of a late link");
+            finishSearch.countDown();
+            waiting.get(2,TimeUnit.SECONDS);
+            check(entry(comments(app.thread("a1")),0).getString("id").equals("c"),"late comment missing");
+            check(app.callsTo("link_id=a1")==1&&app.callsTo("ids=a1")==1,"repeated cold link");
+        }finally{finishSearch.countDown();allowPost.countDown();pool.shutdownNow();}
+        Phone filtered=new Phone(url->ok(response(new JSONObject(entryJson("a1","android","removed"))
+            .put("removed_by_category","moderator").toString())));
+        filtered.thread("a1");
+        check(filtered.callsTo("link_id=")==0,"prefetch before post validation");
+        System.out.println("Late direct links fetch comments after validation even during a search.");
+    }
+    static void overlappingBatches()throws Exception{
+        Phone app=new Phone(url->{
+            if(!url.contains("comment/?ids="))throw new IOException("unexpected");
+            List<String> rows=new ArrayList<>();
+            for(String id:url.split("ids=")[1].split("&")[0].split(",")){
+                int n=Integer.parseInt(id.substring(1));
+                rows.add(comment("t3_a1",id,n==0?"t3_a1":"t1_z"+(n-1),"reply"));
+            }
+            return ok(response(rows.toArray(new String[0])));
+        });
+        List<String> ids=new ArrayList<>();
+        for(int i=99;i>=0;i--)ids.add("t1_z"+i);
+        JSONArray batch=things((JSONObject)app.get("/api/morechildren","link_id","t3_a1","children",String.join(",",ids)));
+        check(batch.length()==100&&app.requests.size()==4,"expected four pages");
+        for(int i=0;i<100;i++)check(entry(batch,i).optString("id").equals("z"+i),"child before parent");
+        JSONArray again=things((JSONObject)app.get("/api/morechildren","link_id","t3_a1","children","z27,z62,z0"));
+        check(again.length()==3&&app.requests.size()==4,"reloaded overlapping pages");
+        app.tweak.onDisable();
+        app.tweak.onEnable();
+        app.get("/api/morechildren","link_id","t3_a1","children","z0");
+        check(app.requests.size()==5,"old batches survived reset");
+        System.out.println("100 reversed replies across four pages, later subsets and reset checked.");
+    }
+    static void stopBackup()throws Exception{
+        CountDownLatch entered=new CountDownLatch(1), blocked=new CountDownLatch(1);
+        Phone app=new Phone(url->{
+            if(url.contains("arctic-shift")){
+                entered.countDown();
+                blocked.await(5,TimeUnit.SECONDS);
+                return ok(response(entryJson("old","android","old")));
+            }
+            if(url.contains("q=fresh"))return ok(response(entryJson("latest","android","fresh")));
+            return ok(response());
+        });
+        try{
+            app.search("old");
+            check(entered.await(1,TimeUnit.SECONDS),"no backup started");
+            app.tweak.onDisable();
+            app.tweak.onEnable();
+        }finally{blocked.countDown();}
+        JSONArray rows=rows((JSONObject)app.get("/r/android/search","q","fresh"));
+        check(rows.length()==1&&entry(rows,0).getString("id").equals("latest"),"restart data");
+        check(app.callsTo("arctic-shift")==1,"queued work escaped reset");
+        System.out.println("Reset while the fallback was running cancels the queue.");
+    }
     public static void main(String[] args)throws Exception{
+        overlappingBatches();stopBackup();
+        stalledBackup();lateBackup();cachedReplies();lateLink();
         busyReader();
         safeDiscussion();
         outages();manyResults();profile();orderAndEncoding();concurrency();visibility();

@@ -7,7 +7,7 @@ https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 
 ## Canal nightly para PLE
 
-**0.1.13-nightly.4** usa PullPush para la portada, los comentarios, las respuestas y la búsqueda de publicaciones. Redlisten viene apagado. Si ya tienes la nightly, actualízala en **PLE → Browse** y vuelve a abrir Reddit.
+**0.1.13-nightly.5** usa PullPush para la portada, los comentarios, las respuestas y la búsqueda de publicaciones. Las solicitudes a Arctic Shift se procesan por separado para que una conexión lenta deje libres las descargas de PullPush. Redlisten viene apagado. Si ya tienes la nightly, actualízala en **PLE → Browse** y vuelve a abrir Reddit.
 
 Para la primera instalación, desactiva el tweak estable, importa [RedditRevivalNightly.pub](nightly/RedditRevivalNightly.pub) en **Settings → Trusted signing keys** y comprueba la huella `07a7aad64c5dc6d1`. En **Browse → Add repository** pega la dirección del canal.
 
@@ -21,11 +21,15 @@ Instala **Reddit Revival Nightly**, actívalo y abre **Popular**. Para volver al
 
 En **Popular**, con el orden **Hot** y la carga de comentarios activada, el lector consulta en segundo plano las conversaciones de la primera comunidad configurada. Desliza hacia abajo para actualizar. Pueden aparecer hasta dos hilos con la etiqueta **Con comentarios · archivo** además de las publicaciones recientes. Al abrirlos puedes leer los comentarios ya recibidos mientras se consulta el resto del hilo. **New** conserva solo la lista reciente.
 
-El lector consulta hasta 25 comentarios por hilo y organiza las respuestas aunque lleguen antes de su comentario padre. Si PullPush devuelve una lista vacía o falla la conexión, intenta recuperar los datos desde Arctic Shift. Un bucle de redirecciones de Arctic Shift suspende las consultas a ese servicio durante dos minutos. La cifra de comentarios de la publicación puede superar lo que tienen los archivos.
+El lector consulta hasta 25 comentarios al abrir un hilo. Al expandir las respuestas, reutiliza las que ya tiene en memoria y pide solo las que faltan, en grupos de hasta 25. Ordena los comentarios para que cada respuesta aparezca después de su comentario padre. La cifra de comentarios de la publicación puede superar lo que tienen los archivos.
+
+Si PullPush devuelve una lista vacía o falla la conexión, el lector intenta recuperar los datos desde Arctic Shift. Envía una solicitud a la vez a ese servicio. Un bucle de redirecciones suspende las consultas a Arctic Shift durante dos minutos. Las búsquedas y los comentarios de PullPush siguen disponibles durante ese intervalo.
 
 Con **Buscar publicaciones en línea** activado, el lector envía la búsqueda confirmada a PullPush y, si hace falta, a Arctic Shift. Busca en la comunidad abierta o en las comunidades configuradas en **Popular** y muestra hasta 20 publicaciones. Escribe `r/Minecraft` para ver publicaciones de una comunidad concreta. El historial y las sugerencias mientras escribes se gestionan en el teléfono.
 
-Los hilos y las búsquedas comparten un límite de espera de 1,7 segundos por pantalla para las consultas de archivo. Si la conexión tarda más, vuelve a abrir el hilo o repite la búsqueda pasados unos segundos. El lector aprovecha los resultados que hayan llegado en segundo plano. Puedes consultar los paquetes anteriores en [nightly/oldversions](nightly/oldversions/).
+El lector espera hasta 1,7 segundos por pantalla para las consultas de archivo. Si la conexión tarda más, vuelve a abrir el hilo o repite la búsqueda pasados unos segundos. Reddit 2.26.1 necesita esa acción para mostrar los resultados recibidos en segundo plano. Si abriste un enlace directo, el lector también solicita los comentarios al recibir la publicación, aunque hayas salido del hilo.
+
+Puedes consultar los paquetes anteriores en [nightly/oldversions](nightly/oldversions/).
 
 ## Versión estable 0.1.12
 

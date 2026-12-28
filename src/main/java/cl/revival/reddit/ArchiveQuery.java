@@ -27,6 +27,7 @@ final class ArchiveQuery {
     final String pullUrl;
     final String arcticUrl;
     final boolean comments;
+    final String warmThread;
     private final String field;
     private final String value;
     private final Set<String> ids;
@@ -37,6 +38,11 @@ final class ArchiveQuery {
 
     static ArchiveQuery byId(boolean comments, String ids) throws Exception {
         return new ArchiveQuery(comments, "ids", ids, "");
+    }
+
+    static ArchiveQuery openPost(String id,boolean details) throws Exception {
+        if(!id.matches("[a-z0-9]{1,18}"))throw new Source.Failure(400);
+        return new ArchiveQuery(false,"ids",id,"",details?id:null);
     }
 
     static ArchiveQuery author(boolean comments, String author) throws Exception {
@@ -57,6 +63,11 @@ final class ArchiveQuery {
     }
 
     private ArchiveQuery(boolean comments, String field, String value, String term) throws Exception {
+        this(comments,field,value,term,null);
+    }
+
+    private ArchiveQuery(boolean comments, String field, String value, String term, String warmThread) throws Exception {
+        this.warmThread = warmThread;
         this.comments = comments;
         this.field = field;
         this.value = value;

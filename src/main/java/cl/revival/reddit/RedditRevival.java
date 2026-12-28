@@ -3,7 +3,9 @@ package cl.revival.reddit;
 import java.io.InputStream;
 import java.net.URLDecoder;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -289,7 +291,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 synchronized(this){post=posts.get(id);}
                 if(post==null&&(!redlisten()||details)){
                     try {
-                        JSONArray matches = Find.rows(archivePosts(ArchiveQuery.byId(false,id), deadline));
+                        JSONArray matches = Find.rows(archivePosts(ArchiveQuery.openPost(id,details), deadline));
                         if (matches.length()==0) return threadNotice(id, "Los archivos no tienen una copia visible de esta publicación.");
                         post=matches.getJSONObject(0);
                         remember(post,null);
@@ -608,22 +610,79 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         }
     }
 
+    private static void collectChildren(JSONArray rows,String link,LinkedHashSet<String> wanted,
+                                        Map<String,JSONObject> found)throws Exception{
+        for(int i=0;i<rows.length();i++){
+            JSONObject c=rows.optJSONObject(i);
+            if(c==null || !link.equals(c.optString("link_id")))continue;
+            String id=c.optString("id");
+            if(wanted.contains(id)&&!found.containsKey(id))found.put(id,c);
+        }
+    }
+
+    private static JSONArray orderedChildren(LinkedHashSet<String> wanted,Map<String,JSONObject> found)throws Exception{
+        JSONArray things=new JSONArray();
+        // morechildren returns a flat list. A child can arrive in a different batch from its parent.
+        while(!found.isEmpty()){
+            int previous=found.size();
+            for(Iterator<String> it=wanted.iterator();it.hasNext();){
+                String id=it.next();
+                JSONObject comment=found.get(id);
+                if(comment==null)continue;
+                String parent=comment.getString("parent_id");
+                if(parent.startsWith("t1_")&&found.containsKey(parent.substring(3)))continue;
+                things.put(Models.commentRow(comment));
+                found.remove(id);
+                it.remove();
+            }
+            if(previous==found.size())break; // Malformed cycles cannot be displayed.
+        }
+        return things;
+    }
+
+    private static LinkedHashSet<String> childIds(String ids){
+        LinkedHashSet<String> wanted=new LinkedHashSet<String>();
+        if(ids.length()>2200)return wanted;
+        String[] parts=ids.toLowerCase(Locale.US).split(",",-1);
+        if(parts.length>100)return wanted;
+        for(String part:parts){
+            String child=part.startsWith("t1_")?part.substring(3):part;
+            if(!child.matches("[a-z0-9]{1,18}")){
+                wanted.clear();
+                break;
+            }
+            wanted.add(child);
+        }
+        return wanted;
+    }
+
     private JSONObject moreChildren(Request r)throws Exception{
         String ids=q(r,"children"),link=q(r,"link_id");
         if("POST".equals(r.method())&&r.contentLength()<=8192){
             for(String field:Source.read(r.body(),8192).split("&")){
                 int eq=field.indexOf('=');
                 if(eq<0)continue;
-                String value=URLDecoder.decode(field.substring(eq+1),"UTF-8");
-                if(field.startsWith("children="))ids=value;
-                if(field.startsWith("link_id="))link=value;
+                try{
+                    if(field.startsWith("children="))ids=URLDecoder.decode(field.substring(eq+1),"UTF-8");
+                    if(field.startsWith("link_id="))link=URLDecoder.decode(field.substring(eq+1),"UTF-8");
+                }catch(IllegalArgumentException invalid){ids="";break;}
             }
         }
+        link=link.toLowerCase(Locale.US);
+        LinkedHashSet<String> wanted=childIds(ids);
         JSONArray things=new JSONArray();
         if(!test() && context().settings().getBoolean("archiveDetails") &&
-                link.matches("t3_[a-z0-9]{1,18}")&&ids.matches("[a-z0-9]{1,18}(,[a-z0-9]{1,18}){0,99}")){
-            List<String> requested=new ArrayList<String>(new java.util.LinkedHashSet<String>(java.util.Arrays.asList(ids.split(","))));
+                link.matches("t3_[a-z0-9]{1,18}")&&!wanted.isEmpty()){
             long deadline=Source.deadline();
+            String postId=link.substring(3);
+            Map<String,JSONObject> found=source.cachedComments(postId,wanted);
+            JSONObject preview;
+            synchronized(this){preview=replies.get(postId);}
+            if(preview!=null&&preview.has("_rr_roots")){
+                collectChildren(new JSONArray(preview.getString("_rr_roots")),link,wanted,found);
+            }
+            List<String> requested=new ArrayList<String>();
+            for(String id:wanted)if(!found.containsKey(id))requested.add(id);
             List<ArchiveQuery> batches=new ArrayList<ArchiveQuery>();
             for(int start=0;start<requested.size();start+=25){
                 List<String> batch=requested.subList(start,Math.min(start+25,requested.size()));
@@ -635,12 +694,9 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                 JSONArray rows;
                 try{rows=source.rows(query,deadline);}
                 catch(Exception unavailable){context().log().info("Respuestas adicionales no disponibles");continue;}
-                for(int i=0;i<rows.length();i++){
-                    JSONObject c=rows.optJSONObject(i);
-                    if(c==null||!link.equals(c.optString("link_id")))continue;
-                    things.put(Models.commentRow(c));
-                }
+                collectChildren(rows,link,wanted,found);
             }
+            things=orderedChildren(wanted,found);
         }
         if(things.length()>0)addReplyLinks(things,link.substring(3),"");
         return new JSONObject().put("json",new JSONObject().put("errors",new JSONArray()).put("data",new JSONObject().put("things",things)));
