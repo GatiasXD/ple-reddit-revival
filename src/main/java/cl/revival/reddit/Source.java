@@ -128,7 +128,25 @@ final class Source {
         boolean paid=key!=null;
         String content;
         try{
-            content=fetch(url,key,persist,gen);
+            if(url.startsWith(ARCHIVE+"posts/search?subreddit=") && url.endsWith("&limit=8&sort=desc")){
+                try{
+                    content=fetch(url,key,persist,gen);
+                    boundDepth(content);
+                    new JSONObject(content).getJSONArray("data");
+                }catch(Exception failure){
+                    if(failure instanceof Failure){
+                        int status=((Failure)failure).status;
+                        if(status<300 || (status>=400 && status<500))throw failure;
+                    }
+                    if(gen!=generation || Thread.currentThread().isInterrupted())throw failure;
+                    String sub=url.substring((ARCHIVE+"posts/search?subreddit=").length(),url.indexOf('&'));
+                    if(!sub.matches("[a-z0-9_]{1,32}"))throw failure;
+                    ctx.log().info("Portada: Arctic Shift no disponible; consultando PullPush");
+                    content=fetch("https://api.pullpush.io/reddit/search/submission/?subreddit="+sub+"&size=8",null,null,gen);
+                    boundDepth(content);
+                    new JSONObject(content).getJSONArray("data");
+                }
+            }else content=fetch(url,key,persist,gen);
         }catch(Failure failure){
             if(failure.status==429){
                 String retry=failure.retry;
@@ -191,7 +209,7 @@ final class Source {
         try{
             int status=resp.statusCode();
             if(status!=200)throw new Failure(status,resp.header("Retry-After"));
-            int max=paid||url.startsWith(ARCHIVE)?1048576:98304;
+            int max=paid||url.startsWith(ARCHIVE)||url.startsWith("https://api.pullpush.io/")?1048576:98304;
             if(resp.contentLength()>max)throw new IOException("size");
             String type=resp.header("Content-Type");
             if(type==null||type.toLowerCase(Locale.US).indexOf("json")<0)throw new IOException("format");

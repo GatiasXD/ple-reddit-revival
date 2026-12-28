@@ -155,7 +155,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             int code=e instanceof Source.Failure?((Source.Failure)e).status:502;
             context().log().warn("Lectura no disponible · "+code+" · "+e.getClass().getSimpleName());
             if(isFeed(p)&&q(r,"after").length()==0){
-                String note=code==429?"La fuente ha alcanzado su límite. Espera antes de actualizar.":
+                String note=!redlisten()?"No se pudo cargar la portada archivada. Vuelve a Popular y desliza para actualizar. Si se repite, consulta PLE → Logs.":code==429?"La fuente ha alcanzado su límite. Espera antes de actualizar.":
                     (code==401||code==403)?"Revisa tu clave opcional de Redlisten o déjala vacía para usar el modo público.":
                     code==404?"La fuente no ofrece una vista de esta comunidad. Prueba Android o aww.":
                     "No llegó una respuesta válida de Redlisten. Revisa Internet y la fecha del teléfono. Espera unos segundos y desliza hacia abajo. También puedes usar Actualizar_desde_PC.bat.";
