@@ -142,6 +142,12 @@ public final class BridgeTest {
             public Settings settings(){return new Settings(){public String getString(String k){return "weirKey".equals(k)?"weir_fixture_test_only":"";}public boolean getBoolean(String k){return false;}public long getLong(String k){return 0;}public boolean isSet(String k){return true;}};}
             public UpstreamClient upstream(){return new UpstreamClient(){public UpstreamResponse execute(UpstreamRequest r)throws IOException{
                 try{
+                    if(r.url().equals(WeirSource.IDENTITY)){
+                        check(r.method().equals("GET"),"free identity check");
+                        boolean authorized=false;for(String[] h:r.headerList())if(h[0].equalsIgnoreCase("Authorization"))authorized=h[1].equals("Bearer weir_fixture_test_only");
+                        check(authorized,"identity receives only own key");
+                        return new Up(LegacyJson.obj("data",LegacyJson.obj("scopes",new JSONArray().put("read:x"))).toString(),"application/json",200);
+                    }
                     check(r.url().equals(WeirSource.ENDPOINT)&&r.method().equals("POST"),"Weir fixed HTTPS endpoint");
                     boolean auth=false;for(String[] h:r.headerList()){if(h[0].equalsIgnoreCase("Authorization"))auth=h[1].equals("Bearer weir_fixture_test_only");check(!h[0].equalsIgnoreCase("Cookie"),"no legacy cookies");}
                     check(auth,"only own Weir key");
@@ -183,6 +189,13 @@ public final class BridgeTest {
         c.storage().put(WeirSource.BUDGET,WeirSource.month()+":1800");
         try{new PublicSource(c).search("limit");throw new AssertionError("expected local cap");}catch(PublicSource.Unavailable e){check(e.status==402,"local monthly cap");}
         check(requests.get()==n,"no network on monthly cap even after reload");
+        File pc=File.createTempFile("weir-public-feed",".json");
+        try{
+            JSONObject fixture=LegacyJson.obj("data",new JSONArray().put(LegacyJson.obj("id",POST,"text","Fixture from PC","author",LegacyJson.obj("username","TestUser","name","Test User"))));
+            FileOutputStream out=new FileOutputStream(pc);try{out.write(fixture.toString().getBytes("UTF-8"));}finally{out.close();}
+            long now=System.currentTimeMillis();check(PcFeed.read(pc,now).size()==1,"valid PC copy");
+            pc.setLastModified(now-PcFeed.TTL-10000);check(PcFeed.read(pc,now).isEmpty(),"expired PC copy rejected");
+        }finally{pc.delete();}
         System.out.println("PASS: new Weir provider: fixed HTTPS + owned key, one OR query, cursor, text search, timeline, persistent cap, 402 cooldown.");
     }
     public static void main(String[] args)throws Exception{

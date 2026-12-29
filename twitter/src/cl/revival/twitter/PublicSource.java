@@ -39,7 +39,7 @@ final class PublicSource {
         synchronized(cooldown){Long until=cooldown.get(host);if(until!=null&&until>System.currentTimeMillis())throw new Unavailable(503);}
         UpstreamResponse r=null;
         try{
-            r=ctx.upstream().execute(UpstreamRequest.get(url).header("Accept",accept).header("User-Agent","TwitterRevival-PLE/0.1.4"));
+            r=ctx.upstream().execute(UpstreamRequest.get(url).header("Accept",accept).header("User-Agent","TwitterRevival-PLE/0.1.5"));
             int code=r.statusCode();
             if(code<200||code>=300){
                 if(code==401||code==402||code==403||code==429||code>=500){

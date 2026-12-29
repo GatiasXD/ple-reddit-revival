@@ -12,7 +12,9 @@ final class WeirSource {
     static final String BUDGET="weir-budget-v1";
     static final int PAGE_SIZE=20, MAX_MONTH=1800;
     private final TweakContext ctx;
-    private long pauseUntil=0;
+    private long pauseUntil=0,verifiedUntil;
+    private volatile boolean phoneTransport;
+    static final String IDENTITY="https://api.weirapp.io/v1/whoami";
     WeirSource(TweakContext ctx){this.ctx=ctx;}
     String key(){String s=ctx.settings().getString("weirKey");return s==null?"":s.trim();}
     boolean configured(){return !key().isEmpty();}
@@ -34,6 +36,39 @@ final class WeirSource {
         ctx.storage().put(BUDGET,m+":"+(used+PAGE_SIZE+1));
     }
     private synchronized void pause(long ms){pauseUntil=Math.max(pauseUntil,System.currentTimeMillis()+ms);}
+    private PhoneWeir.Reply engine(String path,String secret,String json)throws IOException{
+        String url="https://api.weirapp.io"+path;
+        UpstreamRequest request=json==null?UpstreamRequest.get(url):UpstreamRequest.postJson(url,json);
+        UpstreamResponse response=ctx.upstream().execute(request.header("Authorization","Bearer "+secret).header("Accept","application/json"));
+        try{
+            int code=response.statusCode();
+            return new PhoneWeir.Reply(code,code==200?new String(PublicSource.readBounded(response.body(),1536*1024),"UTF-8"):"");
+        }finally{response.close();}
+    }
+    /** Free preflight; the POST is sent on exactly one known-good transport. */
+    private synchronized void verify(String secret)throws Exception{
+        if(System.currentTimeMillis()<pauseUntil)throw new PublicSource.Unavailable(429);
+        if(System.currentTimeMillis()<verifiedUntil)return;
+        PhoneWeir.Reply reply=null;
+        phoneTransport=false;
+        if(ctx.settings().getBoolean("androidNetwork")){
+            try{
+                reply=PhoneWeir.request("/v1/whoami",secret,null,ctx.deviceSdkInt());
+                phoneTransport=true;
+            }catch(IOException e){ctx.log().warn("Weir comprobación Android: "+e.getClass().getSimpleName()+"; intentando DNS/TLS de PLE.");}
+        }
+        if(reply==null)try{reply=engine("/v1/whoami",secret,null);}
+        catch(IOException e){pause(60000);ctx.log().warn("Weir comprobación PLE: "+e.getClass().getSimpleName());throw e;}
+        ctx.log().info("Weir comprobación de clave: HTTP "+reply.code+" · "+(phoneTransport?"red Android":"red PLE"));
+        if(reply.code!=200){pause(reply.code==401||reply.code==403?3600000:60000);throw new PublicSource.Unavailable(reply.code);}
+        JSONObject identity=new JSONObject(reply.body).optJSONObject("data");
+        JSONArray scopes=identity==null?null:identity.optJSONArray("scopes");
+        if(scopes==null){pause(60000);throw new IOException("Invalid Weir identity");}
+        boolean read=false;for(int i=0;i<scopes.length();i++){String x=scopes.optString(i,"");if("read:x".equals(x)||"read:social".equals(x))read=true;}
+        if(!read){ctx.log().warn("Weir: clave válida pero falta permiso read:x.");pause(3600000);throw new PublicSource.Unavailable(403);}
+        ctx.log().info("Weir: clave válida, permiso de lectura X confirmado.");
+        verifiedUntil=System.currentTimeMillis()+600000;
+    }
     static String text(JSONObject o,String k){return PublicSocial.str(o,k);}
     static PublicSocial.Page parse(String body)throws Exception{
         JSONObject root=new JSONObject(body);
@@ -71,27 +106,27 @@ final class WeirSource {
         }
         JSONObject body=new JSONObject().put("query",q).put("sort","latest").put("limit",PAGE_SIZE);
         if(cursor!=null&&!cursor.isEmpty())body.put("cursor",cursor);
+        verify(secret);
         reserve();
-        UpstreamResponse response=null;
         try{
-            response=ctx.upstream().execute(UpstreamRequest.postJson(ENDPOINT,body.toString())
-                .header("Authorization","Bearer "+secret).header("Accept","application/json"));
-            int status=response.statusCode();
+            String json=body.toString();
+            // Do not retry a billed POST on another transport after an uncertain outcome.
+            PhoneWeir.Reply response=phoneTransport?PhoneWeir.request("/v1/x/search",secret,json,ctx.deviceSdkInt()):engine("/v1/x/search",secret,json);
+            int status=response.code;
             if(status!=200){
-                if(status==401||status==403)pause(3600000);
-                else if(status==402)pause(3600000);
-                else if(status==429)pause(300000);
-                else pause(60000);
-                ctx.log().warn("Weir: HTTP "+status+(status==401||status==403?" · revisa la clave y permisos":status==402?" · créditos agotados":status==429?" · límite temporal":""));
+                if(status==401||status==403||status==402)pause(3600000);
+                else if(status==429)pause(300000);else pause(60000);
+                ctx.log().warn("Weir búsqueda: HTTP "+status+(status==401||status==403?" · revisa la clave y permisos":status==402?" · créditos agotados":status==429?" · límite temporal":""));
                 throw new PublicSource.Unavailable(status);
             }
-            PublicSocial.Page page=parse(new String(PublicSource.readBounded(response.body(),1536*1024),"UTF-8"));
-            ctx.log().info("Weir: "+page.items.size()+" publicaciones públicas recibidas.");
+            JSONObject root=new JSONObject(response.body);JSONArray received=root.optJSONArray("data");
+            PublicSocial.Page page=parse(response.body);
+            ctx.log().info("Weir búsqueda: HTTP 200 · "+(received==null?0:received.length())+" recibidos, "+page.items.size()+" válidos.");
             return page;
         }catch(Exception e){
-            if(!(e instanceof PublicSource.Unavailable)){pause(60000);ctx.log().warn("Weir: fallo de conexión o respuesta no válida ("+e.getClass().getSimpleName()+").");}
+            if(!(e instanceof PublicSource.Unavailable)){synchronized(this){verifiedUntil=0;}pause(60000);ctx.log().warn("Weir: fallo de conexión o respuesta no válida ("+e.getClass().getSimpleName()+").");}
             throw e;
-        }finally{if(response!=null)response.close();}
+        }
     }
     static String homeQuery(List<String> topics){
         StringBuilder b=new StringBuilder("(");
@@ -101,7 +136,7 @@ final class WeirSource {
             b.append('"').append(t).append('"');
         }
         if(b.length()==1)b.append("noticias OR gaming OR music");
-        return b.append(") -filter:nativeretweets -filter:replies").toString();
+        return b.append(")").toString();
     }
     List<TweetItem> search(String q)throws Exception{
         String h=TweetSearch.profile(q);

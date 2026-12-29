@@ -26,6 +26,7 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
     private final LinkedHashMap<String,List<TweetItem>> replies=lru(24);
     private List<TweetItem> home=new ArrayList<TweetItem>();private int round=0;private long homeFetch=0,homeMoreFetch=0;
     private boolean stopped=false,homeLoading=false,homeFailed=false;
+    private long pcSeen=0;
     private int epoch=0;
     private ExecutorService homeWorker,searchWorker;
     private final Set<String> pendingSearch=new HashSet<String>();
@@ -63,7 +64,7 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
                 if(!path.startsWith("/ple-twitter/"))c.router().post(host,path,this);
             }
         }
-        ctx.log().info("Twitter Revival 0.1.4 · lector público local · sin cuenta X");
+        ctx.log().info("Twitter Revival 0.1.5 · lector público local · sin cuenta X");
     }
     @Override public void onEnable(){
         synchronized(this){stopped=false;try{if(ctx.settings().getBoolean("preloadHome"))startHomeLocked();}catch(RuntimeException ignored){}}
@@ -207,7 +208,17 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
             finally{finishHome(generation,!ok,more);}
         }});
     }
+    private synchronized void importPcFeed(){
+        if(!ctx.settings().getBoolean("pcFeed"))return;
+        try{
+            File f=PcFeed.file();long stamp=f.lastModified();if(stamp<=0||stamp==pcSeen)return;pcSeen=stamp;
+            List<TweetItem> rows=PcFeed.read(f,System.currentTimeMillis());
+            if(!rows.isEmpty()){mergeHome(epoch,rows);ctx.log().info("Inicio: "+rows.size()+" publicaciones importadas desde el PC.");}
+            else ctx.log().warn("Copia del PC: vacía, vencida o no válida.");
+        }catch(Exception e){ctx.log().warn("Copia del PC: "+e.getClass().getSimpleName());}
+    }
     private synchronized List<TweetItem> home(Request r)throws Exception{
+        importPcFeed();
         List<TweetItem> p=page(home,r);boolean hadRows=!home.isEmpty();
         boolean more=!query(r,"max_id").isEmpty()&&p.size()<count(r)&&source.keyed()&&source.hasMoreHome();
         if(!stopped&&more)startHomeLocked(true);
@@ -261,6 +272,7 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
         }});
     }
     private synchronized List<TweetItem> search(Request r)throws Exception{
+        importPcFeed();
         String q=query(r,"q").trim();if(q.length()==0||q.length()>160)return Collections.emptyList();
         List<TweetItem> old=queries.get(q);
         if(old==null)old=PublicSource.unique(TweetSearch.filter(cachedPosts(),q));
@@ -426,7 +438,12 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
         }
         if(p.equals("/1/account/settings.json"))return json(LegacyJson.obj("screen_name",LegacyJson.GUEST,"language","es","protected",false,"discoverable_by_email",false,"geo_enabled",false,"trend_location",new JSONArray()));
         if(p.endsWith("/configuration.json"))return json(LegacyJson.obj("short_url_length",20,"short_url_length_https",21,"characters_reserved_per_media",20,"photo_size_limit",3145728,"max_media_per_upload",1,"photo_sizes",new JSONObject(),"non_username_paths",new JSONArray()));
-        if(p.equals("/1/statuses/home_timeline.json"))return json(array(home(r),n,0));
+        if(p.equals("/1/statuses/home_timeline.json")){
+            ctx.log().info("Twitter solicita Inicio (since_id presente: "+!query(r,"since_id").isEmpty()+", max_id presente: "+!query(r,"max_id").isEmpty()+").");
+            List<TweetItem> rows=home(r);JSONArray nativeRows=array(rows,n,0);
+            ctx.log().info("Twitter Inicio: HTTP 200 · "+nativeRows.length()+" tweets enviados al APK de "+rows.size()+" candidatos.");
+            return json(nativeRows);
+        }
         if(p.equals("/1/statuses/user_timeline.json")){String h=handleFor(r);if(h.isEmpty())return error(404,"Unknown public user. Reopen the tweet.");return json(array(userTimeline(r,h),n,0));}
         if(p.equals("/1/users/show.json")||p.equals("/1/users/profile_image")){
             String h=handleFor(r);if(h.length()==0)return error(404,"Unknown public user.");
@@ -447,7 +464,11 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
         if(p.startsWith("/1/related_results/show/")){
             String id=pathId(p);return json(LegacyJson.related(array(conversation(r,id),n,number(id,0))));
         }
-        if(pathIs(p,"/i/search.json")||p.equals("/1/search.json")||p.equals("/1/search/tweets.json")||p.equals("/search.json"))return json(LegacyJson.search(array(search(r),n,0)));
+        if(pathIs(p,"/i/search.json")||p.equals("/1/search.json")||p.equals("/1/search/tweets.json")||p.equals("/search.json")){
+            JSONArray rows=array(search(r),n,0);
+            ctx.log().info("Twitter búsqueda: HTTP 200 · "+rows.length()+" tweets enviados al APK.");
+            return json(LegacyJson.search(rows));
+        }
         if(p.equals("/1/users/search.json")){
             String q=query(r,"q").trim();JSONArray users=new JSONArray();HashSet<String> seen=new HashSet<String>();
             String h=PublicSocial.handle(q);

@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "name": "Reddit Revival Nightly",
-  "generated": "2026-12-29T00:15:02Z",
+  "generated": "2026-12-29T00:25:36Z",
   "packages": [
     {
       "manifest": {
@@ -206,11 +206,11 @@
         "formatVersion": 1,
         "id": "cl.revival.twitter",
         "name": "Twitter Revival",
-        "version": "0.1.4",
+        "version": "0.1.5",
         "author": {
           "name": "TheLegacy31_07"
         },
-        "description": "Nuevo proveedor Weir para Inicio y búsqueda con clave gratuita propia. Publicaciones públicas de X, selección por temas, caché y límite mensual local; sin vincular cuenta de Twitter.",
+        "description": "Diagnóstico de clave Weir, conexión HTTPS Android o PLE, cronología pública y copia del PC opcional. Lectura de tweets mismos sin cuenta X.",
         "sdkVersion": 1,
         "android": {
           "minSdk": 19
@@ -275,6 +275,20 @@
             "description": "Crea tu clave gratis en https://weirapp.io/dashboard/keys y pégala aquí. Inicio y búsqueda consultan Weir por HTTPS. No requiere cuenta X ni tarjeta. No compartas la clave. Límite local conservador de créditos y caché. Vacía el campo para usar los proveedores anteriores."
           },
           {
+            "key": "androidNetwork",
+            "type": "bool",
+            "label": "Probar conexión HTTPS de Android",
+            "default": true,
+            "description": "Comprueba la clave sin gastar créditos. Si la conexión normal falla, prueba PLE. No desactiva la validación de TLS ni del certificado."
+          },
+          {
+            "key": "pcFeed",
+            "type": "bool",
+            "label": "Permitir copia de publicaciones desde PC",
+            "default": true,
+            "description": "Si ejecutas el script de Windows incluido, lee las publicaciones públicas copiadas por ADB al teléfono. No copia ni guarda la clave de Weir en almacenamiento compartido."
+          },
+          {
             "key": "webLogin",
             "type": "bool",
             "label": "Iniciar sesión en Twitter/X (web)",
@@ -297,9 +311,9 @@
           }
         ]
       },
-      "url": "https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main/twitter/packages/cl.revival.twitter-0.1.4.ple",
-      "size": 43066,
-      "sha256": "eaf936adedb373e974a465adb9484f3331322f75871636e6bf645d9bb7fb4aea"
+      "url": "https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main/twitter/packages/cl.revival.twitter-0.1.5.ple",
+      "size": 46629,
+      "sha256": "5f5c8630653e4ea4c55b46fb2ca93e285bbd3c2d8d369fab3faec2bce122b413"
     }
   ]
 }

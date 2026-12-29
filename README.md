@@ -7,12 +7,12 @@ https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 
 ## Twitter Revival para PLE
 
-**Twitter Revival 0.1.4** añade Weir, un proveedor alternativo de publicaciones públicas de X con una clave gratuita personal. No requiere contraseña de Twitter ni tarjeta.
+**Twitter Revival 0.1.5** corrige la conexión y añade diagnóstico de clave Weir. Verifica el permiso de lectura y prueba la conexión HTTPS normal del teléfono o PLE, con certificados verificados. Incluye copia opcional de publicaciones públicas desde un PC Windows por USB.
 
-- Si ya importaste [TwitterRevival.pub](twitter/TwitterRevival.pub) (huella `36b561b0cbd8d50d`) para 0.1.3, no hace falta otra clave de firma. Se mantienen las firmas de Reddit.
-- Actualiza desde **PLE → Browse → Refresh**, instala 0.1.4 y crea tu propia clave gratis en [Weir](https://weirapp.io/dashboard/keys). En los ajustes del tweak, pega la clave en **Clave API Weir (gratuita)**, guarda y deja activada **Precargar Inicio**.
-- En Twitter 3.2.1 entra como invitado con usuario y contraseña `pleguest`. El acceso web oficial no vincula la cuenta al cliente antiguo. La clave de Weir no se comparte ni se publica.
-- [Instrucciones y descargas](twitter/README.md) · [Paquete 0.1.4](twitter/packages/cl.revival.twitter-0.1.4.ple). No se garantiza el servicio en vivo sin una clave válida.
+- Actualiza desde **PLE → Browse → Refresh**. Se conserva la clave pública de 0.1.3/0.1.4 y las firmas de Reddit.
+- Pega tu clave gratuita Weir en los ajustes del tweak y guarda. Mantén **Probar conexión HTTPS de Android** activado. Revisa PLE → Logs para ver si la clave es válida y cuántos tweets se entregan al APK.
+- Abre Twitter 3.2.1 como invitado local `pleguest` / `pleguest`. Si sigue sin leer, usa [Actualizar_Twitter_PC.zip](twitter/pc/Actualizar_Twitter_PC.zip) con ADB y tu propia clave. La copia por USB no incluye la clave.
+- [Instrucciones y descargas](twitter/README.md) · [Paquete 0.1.5](twitter/packages/cl.revival.twitter-0.1.5.ple). Requiere prueba de red con una clave auténtica.
 
 El enlace anterior dedicado a Twitter sigue disponible por compatibilidad, pero no se necesita.
 
