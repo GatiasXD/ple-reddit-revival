@@ -149,7 +149,7 @@ public class ArchiveCheck {
             check(names.add(c.getString("name")), "duplicate comment");
             check(c.getInt("depth")==depth && depth<=6, "nesting "+c);
             check(c.optString("body_html").contains("<p>"),"html");
-            check(c.getString("body").indexOf("Responder en Reddit web")==c.getString("body").lastIndexOf("Responder en Reddit web"),"duplicate links");
+            check(c.getString("body").indexOf("Responder en Reddit")==c.getString("body").lastIndexOf("Responder en Reddit"),"duplicate links");
             total++;
             if(c.optJSONObject("replies")!=null) total+=flatten(rows(c.getJSONObject("replies")),names,depth+1);
         }

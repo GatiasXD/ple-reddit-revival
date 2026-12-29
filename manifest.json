@@ -26,7 +26,8 @@
   ],
   "intercept": [
     {
-      "host": "reddit-revival.invalid"
+      "host": "reddit-revival.invalid",
+      "apps": ["com.android.chrome", "com.android.browser", "cl.revival.reddit.viewer"]
     },
     {
       "host": "v.redd.it",
@@ -141,9 +142,9 @@
     {
       "key": "webLogin",
       "type": "bool",
-      "label": "Iniciar sesión en Reddit web",
+      "label": "Aviso para navegador externo",
       "default": false,
-      "description": "Con el tweak activo, enciende y pulsa Save. Toca la notificación y elige un navegador. La cuenta queda en el navegador. También puedes buscar !login en Reddit. PLE limita los avisos a uno cada diez minutos."
+      "description": "Para usar la ventana integrada, deja este aviso apagado y busca !cuenta en Reddit. Usa !publicar para crear una publicación o !vivo para leer y responder."
     },
     {
       "key": "homeCommunities",

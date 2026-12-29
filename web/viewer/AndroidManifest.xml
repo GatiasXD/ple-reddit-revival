@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="cl.revival.reddit.viewer" android:versionCode="7" android:versionName="0.1.13-nightly.7">
+    <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="19"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application android:label="Revival Web" android:allowBackup="false" android:icon="@drawable/viewer"
+        android:theme="@android:style/Theme.Holo.NoActionBar">
+        <activity android:name=".Viewer" android:label="Revival Web" android:exported="true"
+            android:configChanges="keyboardHidden|orientation|screenSize" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Only the reserved reader host can open this activity via a web link. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="reddit-revival.invalid"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

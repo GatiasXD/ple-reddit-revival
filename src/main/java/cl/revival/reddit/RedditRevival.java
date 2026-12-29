@@ -39,6 +39,8 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         r.get(Media.HOST,"/",this);
         r.get(Media.HOST,"/feed/{page}",this);
         r.get(Media.HOST,"/thread/{id}",this);
+        r.get(Media.HOST,"/go/{sub}/{post}",this);
+        r.get(Media.HOST,"/go/{sub}/{post}/{comment}",this);
         for(String h:new String[]{GATE,OAUTH,API,WEB}){
             for(String path:new String[]{"/r/{sub}","/r/{sub}/{order}","/comments/{id}","/comments/{id}/{slug}",
                 "/comments/{id}/{slug}/{comment}","/comments/{id}//{comment}","/r/{sub}/comments/{id}",
@@ -142,11 +144,11 @@ public final class RedditRevival extends AbstractTweak implements Handler {
                     String sub=post.optString("subreddit");
                     String id=post.optString("id");
                     if(validCommunity(sub) && id.matches("[a-z0-9]+") && !"RedditRevival".equalsIgnoreCase(sub)){
-                        String base="https://old.reddit.com/r/"+sub+"/";
+                        String base=Media.BASE+"/go/"+sub+"/"+id;
                         String play=Media.playback(post);
                         if(!play.isEmpty())appendWebLink(post,"selftext","Reproducir video",play);
-                        appendWebLink(post,"selftext","Comentar en Reddit web",base+"comments/"+id+"/");
-                        appendWebLink(post,"selftext","Publicar en r/"+sub,base+"submit");
+                        appendWebLink(post,"selftext","Comentar en Reddit",base);
+                        appendWebLink(post,"selftext","Publicar en r/"+sub,Media.BASE+"/#publicar/"+sub);
                         addReplyLinks(comments.getJSONObject("data").getJSONArray("children"),id,sub);
                     }
                 }
@@ -292,7 +294,7 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             return after.length()==0?one(row):Models.empty();
         }
         if(id.equals("rrlive"))return Models.thread(liveLink(),null);
-        if(id.equals("rrinfo")||id.equals("rrtest")||id.equals("rrweb")||id.equals("rrfind")||id.equals("rrend"))return cachedThread(id);
+        if(id.equals("rrinfo")||id.equals("rrtest")||id.equals("rrweb")||id.equals("rrpost")||id.equals("rrfind")||id.equals("rrend"))return cachedThread(id);
         String key=redlisten()?setting("key"):"";
         boolean expanded=key.length()>0;
         if(p.matches("/subreddits/(popular|default|new)")){
@@ -518,11 +520,14 @@ public final class RedditRevival extends AbstractTweak implements Handler {
     }
 
     private JSONObject liveLink()throws Exception{
-        String url=Media.BASE+"/";
-        JSONObject card=message("rrlive","Abrir la vista en vivo","Las comunidades aparecen a medida que se descargan.");
+        return localCard("rrlive","","Abrir la vista en vivo","Las comunidades aparecen a medida que se descargan.");
+    }
+    private JSONObject localCard(String id,String fragment,String title,String detail)throws Exception{
+        String url=Media.BASE+"/"+fragment;
+        JSONObject card=message(id,title,detail);
         JSONObject data=card.getJSONObject("data");
         data.put("url",url).put("is_self",false).put("domain",Media.HOST).put("post_hint","link");
-        appendWebLink(data,"selftext","Abrir la vista en vivo",url);
+        appendWebLink(data,"selftext",title,url);
         return card;
     }
 
@@ -531,7 +536,17 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         if(path.matches("/icon/[ur]/[a-zA-Z0-9_-]{1,32}")){
             return icons.get(path.startsWith("/icon/u/"),path.substring(8),"1".equals(q(request,"cached")));
         }
-        if(path.isEmpty())return LivePage.response();
+        if(path.isEmpty())return LivePage.response(communities("popular"),!test()&&!redlisten());
+        // A link on the reader host opens the app's web reader instead of a native
+        // Reddit deep link. Only public permalink components are accepted.
+        if(path.matches("/go/[a-zA-Z0-9_]{1,32}/[a-z0-9]{1,18}(/[a-z0-9]{1,18})?")){
+            String[] part=path.split("/");
+            if(!validSub(part[2]))return Response.status(404);
+            String dest="https://old.reddit.com/r/"+part[2]+"/comments/"+part[3]+"/";
+            if(part.length==5)dest+="_/"+part[4]+"/?context=1";
+            return Response.status(302).header("Location",dest).header("Cache-Control","no-store")
+                .header("Referrer-Policy","no-referrer");
+        }
         if(test()||redlisten())return Response.json(403,"{\"unavailable\":true}");
         if(path.matches("/feed/[0-2]")){
             int page=path.charAt(6)-'0';
@@ -711,8 +726,8 @@ public final class RedditRevival extends AbstractTweak implements Handler {
             String id=comment.optString("id");
             String community=Models.text(comment,"subreddit",sub);
             if(validCommunity(community) && id.matches("[a-z0-9]+") && !"rrpreview".equals(id)){
-                String root="https://old.reddit.com/r/"+community+"/comments/"+post+"/_/"+id+"/";
-                appendWebLink(comment,"body","Responder en Reddit web",root);
+                String root=Media.BASE+"/go/"+community+"/"+post+"/"+id;
+                appendWebLink(comment,"body","Responder en Reddit",root);
             }
             JSONObject replies=comment.optJSONObject("replies");
             if(replies!=null)addReplyLinks(replies.getJSONObject("data").getJSONArray("children"),post,community);
@@ -861,9 +876,19 @@ public final class RedditRevival extends AbstractTweak implements Handler {
         }
         if(term.equalsIgnoreCase("!login")||term.equalsIgnoreCase("!cuenta")){
             if(!links)return Models.empty();
-            boolean sent=notifyLogin();
-            JSONObject card=message("rrweb",sent?"Toca la notificación de Reddit web":"Reddit web · abre www.reddit.com/login/",
-                "Usa un navegador externo. La cuenta permanece allí y Reddit 2.26.1 seguirá como invitado. PLE permite un aviso cada diez minutos.");
+            JSONObject card=localCard("rrweb","#cuenta","Abrir mi cuenta de Reddit",
+                "Inicia sesión en la página oficial y vuelve con Atrás. El lector usa la misma ventana para abrir hilos y publicar.");
+            JSONObject list=one(card);
+            return mixed?combined(term,Models.empty(),list):list;
+        }
+        if(term.toLowerCase(Locale.US).matches("!publicar( .*|$)")){
+            if(!links)return Models.empty();
+            String where=term.substring(9).trim().replaceFirst("(?i)^/?r/","");
+            if(where.isEmpty()&&validSub(sub))where=sub;
+            boolean selected=validSub(where);
+            JSONObject card=localCard("rrpost","#publicar"+(selected?"/"+where:""),
+                selected?"Publicar en r/"+where:"Crear publicación",
+                "Elige la comunidad y el tipo de publicación. Escribe y confirma en Reddit.");
             JSONObject list=one(card);
             return mixed?combined(term,Models.empty(),list):list;
         }

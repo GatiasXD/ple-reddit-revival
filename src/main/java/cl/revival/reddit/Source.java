@@ -27,7 +27,7 @@ import org.json.JSONObject;
 import org.json.JSONTokener;
 
 final class Source {
-    static final String VERSION="0.1.13-nightly.6";
+    static final String VERSION="0.1.13-nightly.7";
     static final String AGENT="RedditRevival/"+VERSION+" (PROJECT Legacy reader)";
     static final class Failure extends IOException {
         private static final long serialVersionUID=1;
@@ -534,7 +534,7 @@ final class Source {
     }
     static String param(String v) throws Exception { return URLEncoder.encode(v,"UTF-8"); }
     private static final String FEED_URL=ArchiveQuery.PULL+"submission/?subreddit=";
-    private static final String[] FEED_FIELDS={"id","subreddit","title","author","score","num_comments","created_utc","permalink","url","thumbnail","is_self","selftext"};
+    private static final String[] FEED_FIELDS={"id","subreddit","title","author","score","num_comments","created_utc","permalink","url","thumbnail","is_self","selftext","locked","archived"};
     private static final String SAMPLE_AWW="[{\"id\": \"1x50a9h\", \"subreddit\": \"aww\", \"title\": \"The kitties living outside in my backyard napping\", \"author\": \"FroakieLover3\", \"score\": 20, \"num_comments\": 1, \"created_utc\": 1791906612.0, \"permalink\": \"/r/aww/comments/1x50a9h/the_kitties_living_outside_in_my_backyard_napping/\", \"url\": \"https://i.redd.it/iv1jxzeca9vh1.jpeg\", \"thumbnail\": \"https://preview.redd.it/iv1jxzeca9vh1.jpeg?width=140&height=105&auto=webp&s=1a461e1161f6cfa8779b4b199d09f296278f8722\", \"is_self\": false, \"selftext\": \"\", \"link_flair_text\": \"Copia incluida · r/aww\"}, {\"id\": \"1x4zupi\", \"subreddit\": \"aww\", \"title\": \"Cute trainer but doesn’t do his job\", \"author\": \"imprettynerdy\", \"score\": 13, \"num_comments\": 2, \"created_utc\": 1791905630.0, \"permalink\": \"/r/aww/comments/1x4zupi/cute_trainer_but_doesnt_do_his_job/\", \"url\": \"https://i.redd.it/x0am5fhf79vh1.jpeg\", \"thumbnail\": \"https://preview.redd.it/x0am5fhf79vh1.jpeg?width=140&height=105&auto=webp&s=9de61e4ffc4273ade579678ae26f4d910a398ab7\", \"is_self\": false, \"selftext\": \"\", \"link_flair_text\": \"Copia incluida · r/aww\"}, {\"id\": \"1x4zucv\", \"subreddit\": \"aww\", \"title\": \"Jake from our shelter is flirting with the cute Bria. His ex, Exillia, may not be happy to see this 😄\", \"author\": \"sonia72quebec\", \"score\": 32, \"num_comments\": 6, \"created_utc\": 1791905608.0, \"permalink\": \"/r/aww/comments/1x4zucv/jake_from_our_shelter_is_flirting_with_the_cute/\", \"url\": \"https://i.redd.it/6roojq6d79vh1.jpeg\", \"thumbnail\": \"https://preview.redd.it/6roojq6d79vh1.jpeg?width=140&height=100&auto=webp&s=88a6cca8452c093113e9f8ada7ebf5ea3b2d5a5f\", \"is_self\": false, \"selftext\": \"\", \"link_flair_text\": \"Copia incluida · r/aww\"}, {\"id\": \"1x4zlm4\", \"subreddit\": \"aww\", \"title\": \"the lady checking the schedule, I'll be back\", \"author\": \"latinabusinesswoman\", \"score\": 5, \"num_comments\": 2, \"created_utc\": 1791905071.0, \"permalink\": \"/r/aww/comments/1x4zlm4/the_lady_checking_the_schedule_ill_be_back/\", \"url\": \"https://i.redd.it/yg2yjpjr59vh1.jpeg\", \"thumbnail\": \"https://preview.redd.it/yg2yjpjr59vh1.jpeg?width=140&height=140&crop=1:1,smart&auto=webp&s=fff055c613ed02e11ceb28388f80a9fab0feaea5\", \"is_self\": false, \"selftext\": \"\", \"link_flair_text\": \"Copia incluida · r/aww\"}]";
     JSONArray includeDiscussions(String sub, JSONArray recent) {
         try {

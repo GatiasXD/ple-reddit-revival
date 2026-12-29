@@ -16,6 +16,16 @@ https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 
 El enlace anterior dedicado a Twitter sigue disponible por compatibilidad, pero no se necesita.
 
+## Reddit Revival Web · 0.1.13-nightly.7
+
+La [edición web de prueba](web/README.md) añade una vista oscura pensada para Reddit 2.26.1 y pantallas de 240 × 320. Busca `!cuenta` para abrir el acceso oficial, `!vivo` para leer y responder a un hilo o `!publicar r/Android` para elegir texto o enlace. Escribe y confirma en los formularios de Reddit. La sesión se queda en la ventana web y el lector nativo sigue como invitado. El acceso depende de la compatibilidad del navegador con Reddit.
+
+Este canal usa [RedditRevivalWeb.pub](web/RedditRevivalWeb.pub) con huella `ff5ecdddb82dcaba`. Agrega la siguiente dirección en **Browse → Add repository** para recibir la .7 o [instala el paquete desde archivo](web/packages/cl.revival.reddit.nightly-0.1.13-nightly.7.ple). Conserva las claves de los demás canales.
+
+```
+https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main/web
+```
+
 ## Canal nightly para PLE
 
 **0.1.13-nightly.6** añade la carga automática de la portada, la vista en vivo, iconos, fotos y videos. Si ya tienes la nightly, actualízala en **PLE → Browse** y vuelve a abrir Reddit. Deja **Usar Redlisten** y **Prueba sin conexión** desactivados. El lector funciona sin clave.
@@ -85,7 +95,7 @@ Abre la lupa de Reddit y pulsa **Ir** o **Go** en el teclado después de escribi
 - **Si aparece “Buscando”**, espera unos segundos, vuelve a la lupa y repite la búsqueda. Para un tema que la fuente todavía está calculando espera al menos un minuto. Si ya había coincidencias locales se muestran mientras se descarga la consulta en segundo plano. La pantalla antigua no vuelve a pedir por sí sola los resultados nuevos.
 - **Límites**. Los nombres se obtienen de una lista corta de comunidades, de las comunidades configuradas y de publicaciones y vistas previas. Un nombre escrito con `r/` permite intentar abrirlo y no garantiza que exista o que la fuente lo tenga. El buscador público no ofrece un directorio completo de usuarios ni de todos los hilos de Reddit.
 
-## Acceso a la cuenta en el navegador
+## Acceso a la cuenta en el navegador de la versión estable y hasta la nightly.6
 
 Con el tweak activo, abre **PLE → Tweaks → Reddit Revival**, enciende **Iniciar sesión en Reddit web** y pulsa **Save**. Toca la notificación y elige un navegador externo de confianza. En modo root deja ese navegador fuera de las aplicaciones seleccionadas en PLE. También puedes buscar `!login` o `!cuenta` en la lupa de Reddit. Esos comandos se resuelven localmente aunque esté activada la búsqueda por Internet.
 
