@@ -24,7 +24,7 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
     private final LinkedHashMap<String,List<TweetItem>> queries=lru(12);
     private final LinkedHashMap<String,List<TweetItem>> timeline=lru(24);
     private final LinkedHashMap<String,List<TweetItem>> replies=lru(24);
-    private List<TweetItem> home=new ArrayList<TweetItem>();private int round=0;private long homeFetch=0;
+    private List<TweetItem> home=new ArrayList<TweetItem>();private int round=0;private long homeFetch=0,homeMoreFetch=0;
     private boolean stopped=false,homeLoading=false,homeFailed=false;
     private int epoch=0;
     private ExecutorService homeWorker,searchWorker;
@@ -40,6 +40,7 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
         super.onLoad(c);ctx=c;source=new PublicSource(c);round=(int)(System.currentTimeMillis()/60000L);
         loadMap("names",names);loadMap("media",media);loadMap("avatars",avatars);
         home=FeedCache.decode(ctx.storage().get(FeedCache.KEY),System.currentTimeMillis());remember(home);
+        if(!home.isEmpty()&&source.keyed())try{homeFetch=number(ctx.storage().get("weir-home-fetched"),0);if(homeFetch>System.currentTimeMillis())homeFetch=0;}catch(Exception ignored){}
         if(!home.isEmpty())ctx.log().info("Inicio: "+home.size()+" publicaciones recuperadas de la caché.");
         for(String host:HOSTS){
             // Exact routes for documented old-client resources plus bounded segment fallbacks.
@@ -62,10 +63,11 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
                 if(!path.startsWith("/ple-twitter/"))c.router().post(host,path,this);
             }
         }
-        ctx.log().info("Twitter Revival 0.1.3 · lector público local · sin cuenta X");
+        ctx.log().info("Twitter Revival 0.1.4 · lector público local · sin cuenta X");
     }
     @Override public void onEnable(){
         synchronized(this){stopped=false;try{if(ctx.settings().getBoolean("preloadHome"))startHomeLocked();}catch(RuntimeException ignored){}}
+        ctx.log().info(source.keyed()?"Proveedor Inicio/búsqueda: Weir (clave configurada).":"Proveedor Inicio/búsqueda: fuentes antiguas. Añade la clave Weir en Settings.");
         ctx.log().info("Invitado local: usuario pleguest; contraseña pleguest. Nunca usar credenciales de Twitter en el APK antiguo.");
         // The PLE 1 manager reloads enabled tweaks after Save. A deliberate on/off setting is the
         // supported way to request one notification; never intercept X browser credentials or cookies.
@@ -177,15 +179,19 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
         ctx.log().info("Inicio: "+home.size()+" publicaciones disponibles; descarga en progreso.");
         notifyAll();
     }
-    private synchronized void finishHome(int generation,boolean failed){
+    private synchronized void finishHome(int generation,boolean failed,boolean more){
         if(stopped||epoch!=generation)return;
-        homeLoading=false;homeFailed=failed;homeFetch=System.currentTimeMillis();notifyAll();
+        homeLoading=false;homeFailed=failed;
+        if(more)homeMoreFetch=System.currentTimeMillis();else{homeFetch=System.currentTimeMillis();if(source.keyed()&&!failed)try{ctx.storage().put("weir-home-fetched",Long.toString(homeFetch));}catch(Exception ignored){}}
+        notifyAll();
         ctx.log().info("Inicio: descarga terminada; "+home.size()+" publicaciones disponibles"+(failed?" (fuente vacía o inaccesible).":"."));
     }
-    private void startHomeLocked(){
+    private void startHomeLocked(){startHomeLocked(false);}
+    private void startHomeLocked(final boolean more){
         if(stopped||homeLoading)return;
-        long interval=homeFailed?15000:45000;
-        if(homeFetch!=0&&System.currentTimeMillis()-homeFetch<interval)return;
+        if(more&&(!source.keyed()||!source.hasMoreHome()||System.currentTimeMillis()-homeMoreFetch<20000))return;
+        long interval=source.keyed()?(homeFailed?60000:900000):(homeFailed?15000:45000);
+        if(!more&&homeFetch!=0&&System.currentTimeMillis()-homeFetch<interval)return;
         if(homeWorker==null||homeWorker.isShutdown())homeWorker=Executors.newSingleThreadExecutor(PublicSource.DAEMON);
         final int generation=epoch,cycle=round++;
         final List<TweetItem> prior=new ArrayList<TweetItem>(home);
@@ -194,20 +200,21 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
         homeWorker.execute(new Runnable(){public void run(){
             boolean ok=false;
             try{
-                List<TweetItem> fresh=source.discover(cycle,prior,new PublicSource.Found(){
-                    public void accept(List<TweetItem> rows){mergeHome(generation,rows);}
-                });
+                PublicSource.Found found=new PublicSource.Found(){public void accept(List<TweetItem> rows){mergeHome(generation,rows);}};
+                List<TweetItem> fresh=more?source.moreHome(found):source.discover(cycle,prior,found);
                 if(!fresh.isEmpty()){mergeHome(generation,fresh);ok=true;}
             }catch(Exception e){if(!Thread.currentThread().isInterrupted())ctx.log().warn("Inicio: "+e.getClass().getSimpleName());}
-            finally{finishHome(generation,!ok);}
+            finally{finishHome(generation,!ok,more);}
         }});
     }
     private synchronized List<TweetItem> home(Request r)throws Exception{
         List<TweetItem> p=page(home,r);boolean hadRows=!home.isEmpty();
-        if(!stopped&&(home.isEmpty()||System.currentTimeMillis()-homeFetch>45000||p.size()<count(r)))startHomeLocked();
+        boolean more=!query(r,"max_id").isEmpty()&&p.size()<count(r)&&source.keyed()&&source.hasMoreHome();
+        if(!stopped&&more)startHomeLocked(true);
+        else if(!stopped&&(home.isEmpty()||System.currentTimeMillis()-homeFetch>45000||p.size()<count(r)))startHomeLocked();
         // An existing page is returned immediately. A first page waits only until the handler budget,
         // leaving the worker running; an eventual partial or final page is available on refresh.
-        if(!hadRows){
+        if(!hadRows||(more&&p.size()<Math.min(8,count(r)))){
             long deadline=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(waitMs);
             while(!stopped&&homeLoading&&p.size()<Math.min(8,count(r))){
                 long remaining=deadline-System.nanoTime();if(remaining<=0)break;
@@ -232,7 +239,7 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
     private void startSearchLocked(final String q){
         if(stopped||pendingSearch.contains(q)||pendingSearch.size()>=4)return;
         Long fetched=searchFetched.get(q);
-        if(fetched!=null&&System.currentTimeMillis()-fetched<25000)return;
+        if(fetched!=null&&System.currentTimeMillis()-fetched<(source.keyed()?180000:25000))return;
         if(searchWorker==null||searchWorker.isShutdown())searchWorker=Executors.newFixedThreadPool(2,PublicSource.DAEMON);
         final int generation=epoch;
         pendingSearch.add(q);
@@ -292,6 +299,7 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
     private synchronized TweetItem status(String id)throws Exception{
         if(!PublicSource.validId(id))return null;
         TweetItem t=posts.get(id);
+        if(t!=null&&source.keyed())return t;
         try{
             JSONObject o=source.status(id);TweetItem fresh=PublicSocial.status(o);
             if(fresh!=null){if(t==null||MediaUrls.handle(t).equalsIgnoreCase(MediaUrls.handle(fresh))){remember(Collections.singletonList(fresh));return fresh;}}

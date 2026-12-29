@@ -7,13 +7,12 @@ https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 
 ## Twitter Revival para PLE
 
-**Twitter Revival 0.1.3** corrige la cancelación de descargas lentas de Inicio y búsqueda. Los resultados públicos que llegan tarde se conservan y el Inicio se precarga en segundo plano; no se inventan publicaciones cuando el servidor devuelve una lista vacía.
+**Twitter Revival 0.1.4** añade Weir, un proveedor alternativo de publicaciones públicas de X con una clave gratuita personal. No requiere contraseña de Twitter ni tarjeta.
 
-- Importa una vez la nueva [TwitterRevival.pub](twitter/TwitterRevival.pub) en **Settings → Trusted signing keys** · huella `36b561b0cbd8d50d`. Esta clave firma ambos catálogos y la nueva edición de Twitter. Conserva [la clave anterior de Twitter](twitter/keys/TwitterRevival_0.1.0.pub) para los paquetes previos y las claves de Reddit.
-- Actualiza desde **PLE → Browse → Refresh**, e instala Twitter Revival 0.1.3. No necesitas añadir otro repositorio. Las firmas y versiones de los paquetes de Reddit no cambian.
-- Deja activada **Precargar Inicio**. Si la primera carga tarda, espera hasta un minuto y desliza para actualizar. El lector no puede insertar nuevas publicaciones en una pantalla que la app original ya dibujó. Requiere una red disponible y un proveedor que entregue posts.
-- En Twitter 3.2.1, entra como invitado con usuario y contraseña `pleguest`. El acceso web oficial abre el navegador y no vincula la cuenta de X al cliente antiguo.
-- [Instrucciones y descargas](twitter/README.md) · [Paquete 0.1.3](twitter/packages/cl.revival.twitter-0.1.3.ple).
+- Si ya importaste [TwitterRevival.pub](twitter/TwitterRevival.pub) (huella `36b561b0cbd8d50d`) para 0.1.3, no hace falta otra clave de firma. Se mantienen las firmas de Reddit.
+- Actualiza desde **PLE → Browse → Refresh**, instala 0.1.4 y crea tu propia clave gratis en [Weir](https://weirapp.io/dashboard/keys). En los ajustes del tweak, pega la clave en **Clave API Weir (gratuita)**, guarda y deja activada **Precargar Inicio**.
+- En Twitter 3.2.1 entra como invitado con usuario y contraseña `pleguest`. El acceso web oficial no vincula la cuenta al cliente antiguo. La clave de Weir no se comparte ni se publica.
+- [Instrucciones y descargas](twitter/README.md) · [Paquete 0.1.4](twitter/packages/cl.revival.twitter-0.1.4.ple). No se garantiza el servicio en vivo sin una clave válida.
 
 El enlace anterior dedicado a Twitter sigue disponible por compatibilidad, pero no se necesita.
 

@@ -13,10 +13,22 @@ final class PublicSource {
     static final String RSS="https://nitter.gq";
     static final String FX="https://api.fxtwitter.com/2";
     private final TweakContext ctx;
+    private final WeirSource weir;
+    private volatile String weirHomeCursor="",weirHomeQuery="";
+    boolean hasMoreHome(){return !weirHomeCursor.isEmpty()&&!weirHomeQuery.isEmpty();}
+    List<TweetItem> moreHome(Found listener)throws Exception{
+        String cursor=weirHomeCursor;if(cursor.isEmpty())return Collections.emptyList();
+        PublicSocial.Page page=weir.query(weirHomeQuery,cursor);
+        weirHomeCursor=cursor.equals(page.cursor)||page.items.isEmpty()?"":page.cursor;
+        List<TweetItem> rows=HomeDiscovery.mix(page.items,null);
+        if(listener!=null&&!rows.isEmpty())listener.accept(rows);
+        return rows;
+    }
     private final Map<String, Long> cooldown=new HashMap<String, Long>();
     private volatile List<String> trends=Collections.emptyList();
     private long trendsUntil;
-    PublicSource(TweakContext ctx){this.ctx=ctx;}
+    PublicSource(TweakContext ctx){this.ctx=ctx;this.weir=new WeirSource(ctx);}
+    boolean keyed(){return weir.configured();}
     static String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
     static class Unavailable extends IOException {
         final int status;
@@ -27,7 +39,7 @@ final class PublicSource {
         synchronized(cooldown){Long until=cooldown.get(host);if(until!=null&&until>System.currentTimeMillis())throw new Unavailable(503);}
         UpstreamResponse r=null;
         try{
-            r=ctx.upstream().execute(UpstreamRequest.get(url).header("Accept",accept).header("User-Agent","TwitterRevival-PLE/0.1.3"));
+            r=ctx.upstream().execute(UpstreamRequest.get(url).header("Accept",accept).header("User-Agent","TwitterRevival-PLE/0.1.4"));
             int code=r.statusCode();
             if(code<200||code>=300){
                 if(code==401||code==402||code==403||code==429||code>=500){
@@ -53,6 +65,13 @@ final class PublicSource {
     };
     List<TweetItem> search(String q)throws Exception{return search(q,null);}
     List<TweetItem> search(String q,Found listener)throws Exception{
+        if(keyed()){
+            // A configured key selects Weir exclusively for search; do not send
+            // a user's query to unrelated providers or multiply billable calls.
+            List<TweetItem> matched=weir.search(q);
+            if(listener!=null&&!matched.isEmpty())listener.accept(matched);
+            return matched;
+        }
         ArrayList<TweetItem> out=new ArrayList<TweetItem>();boolean answered=false;Exception last=null;
         try{
             // Match the public RetroBird endpoint, without an undocumented limit parameter.
@@ -80,6 +99,15 @@ final class PublicSource {
     List<TweetItem> discover(int round,List<TweetItem> history,final Found listener)throws Exception{
         ArrayList<TweetItem> out=new ArrayList<TweetItem>();boolean answered=false;Exception last=null;
         List<String> topics=HomeDiscovery.queries(round,new ArrayList<String>(trends),history);
+        if(keyed()){
+            // Exactly one OR query per refresh; no list of manually selected authors.
+            String q=WeirSource.homeQuery(topics);
+            PublicSocial.Page page=weir.query(q,"");
+            weirHomeQuery=q;weirHomeCursor=page.items.isEmpty()?"":page.cursor;
+            List<TweetItem> rows=HomeDiscovery.mix(page.items,null);
+            if(listener!=null&&!rows.isEmpty())listener.accept(rows);
+            return rows;
+        }
         ExecutorService pool=Executors.newFixedThreadPool(Math.min(3,topics.size()),DAEMON);
         CompletionService<List<TweetItem>> jobs=new ExecutorCompletionService<List<TweetItem>>(pool);
         // Runs outside the request handler. A handler timeout never cancels these jobs.
@@ -118,6 +146,11 @@ final class PublicSource {
     }
     PublicSocial.Page timeline(String h,String cursor)throws Exception{
         h=PublicSocial.handle(h);if(h.length()==0)throw new IOException("Invalid handle");
+        if(keyed()){
+            PublicSocial.Page p=weir.query("from:"+h,cursor);
+            Iterator<TweetItem> it=p.items.iterator();while(it.hasNext())if(!h.equalsIgnoreCase(MediaUrls.handle(it.next())))it.remove();
+            return p;
+        }
         String path=FX+"/profile/"+h+"/statuses?count=20&with_replies=1";
         if(cursor.length()>0)path+="&cursor="+enc(cursor);
         try{return PublicSocial.timeline(fetch(path,"application/json"),h);}

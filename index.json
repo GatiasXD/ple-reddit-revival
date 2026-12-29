@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "name": "Reddit Revival",
-  "generated": "2026-12-29T00:05:35Z",
+  "generated": "2026-12-29T00:15:02Z",
   "packages": [
     {
       "manifest": {
@@ -166,11 +166,11 @@
         "formatVersion": 1,
         "id": "cl.revival.twitter",
         "name": "Twitter Revival",
-        "version": "0.1.3",
+        "version": "0.1.4",
         "author": {
           "name": "TheLegacy31_07"
         },
-        "description": "Lector público para Twitter 3.2.1. Corrige el abandono prematuro de las descargas lentas: precarga en segundo plano, conserva resultados públicos y permite reintentar Inicio y búsqueda. No vincula cuentas X; acceso invitado local.",
+        "description": "Nuevo proveedor Weir para Inicio y búsqueda con clave gratuita propia. Publicaciones públicas de X, selección por temas, caché y límite mensual local; sin vincular cuenta de Twitter.",
         "sdkVersion": 1,
         "android": {
           "minSdk": 19
@@ -228,6 +228,13 @@
         ],
         "settings": [
           {
+            "key": "weirKey",
+            "type": "secret",
+            "label": "Clave API Weir (gratuita)",
+            "maxLength": 256,
+            "description": "Crea tu clave gratis en https://weirapp.io/dashboard/keys y pégala aquí. Inicio y búsqueda consultan Weir por HTTPS. No requiere cuenta X ni tarjeta. No compartas la clave. Límite local conservador de créditos y caché. Vacía el campo para usar los proveedores anteriores."
+          },
+          {
             "key": "webLogin",
             "type": "bool",
             "label": "Iniciar sesión en Twitter/X (web)",
@@ -250,9 +257,9 @@
           }
         ]
       },
-      "url": "twitter/packages/cl.revival.twitter-0.1.3.ple",
-      "size": 39818,
-      "sha256": "4b90021ef69fbeb1799902bbaabb82547705fd791cc3a48fcc0c9c0433104ec0"
+      "url": "twitter/packages/cl.revival.twitter-0.1.4.ple",
+      "size": 43066,
+      "sha256": "eaf936adedb373e974a465adb9484f3331322f75871636e6bf645d9bb7fb4aea"
     }
   ]
 }

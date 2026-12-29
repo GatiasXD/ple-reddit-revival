@@ -134,6 +134,57 @@ public final class BridgeTest {
         check(rssAttempts.get()==1,"HTTP 402 suppressed for next request");
         System.out.println("PASS: handler timeout retains background fetch, no duplicate workers, persistent genuine feed, cache expiry, slow search and HTTP 402 cooldown.");
     }
+    static void weirTest()throws Exception{
+        final java.util.concurrent.atomic.AtomicInteger requests=new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger statusCode=new java.util.concurrent.atomic.AtomicInteger(200);
+        final ArrayList<JSONObject> sent=new ArrayList<JSONObject>();
+        final Ctx c=new Ctx(){
+            public Settings settings(){return new Settings(){public String getString(String k){return "weirKey".equals(k)?"weir_fixture_test_only":"";}public boolean getBoolean(String k){return false;}public long getLong(String k){return 0;}public boolean isSet(String k){return true;}};}
+            public UpstreamClient upstream(){return new UpstreamClient(){public UpstreamResponse execute(UpstreamRequest r)throws IOException{
+                try{
+                    check(r.url().equals(WeirSource.ENDPOINT)&&r.method().equals("POST"),"Weir fixed HTTPS endpoint");
+                    boolean auth=false;for(String[] h:r.headerList()){if(h[0].equalsIgnoreCase("Authorization"))auth=h[1].equals("Bearer weir_fixture_test_only");check(!h[0].equalsIgnoreCase("Cookie"),"no legacy cookies");}
+                    check(auth,"only own Weir key");
+                    JSONObject j=new JSONObject(new String(PublicSource.readBounded(r.bodyStream(),16384),"UTF-8"));
+                    sent.add(j);requests.incrementAndGet();
+                    check(j.getInt("limit")==20,"bounded cost");
+                    return new Up(LegacyJson.obj("data",new JSONArray().put(
+                        LegacyJson.obj("id",POST,"text","Minecraft for everyone","author",LegacyJson.obj("username","TestUser","name","Test User","profileImageUrl","https://pbs.twimg.com/profile_images/test.jpg"))).put(
+                        LegacyJson.obj("id",OTHER,"text","gardens","author",LegacyJson.obj("username","MinecraftOnly","name","Minecraft"))),
+                        "meta",LegacyJson.obj("nextCursor","cursor-fixture")).toString(),"application/json",statusCode.get());
+                }catch(Exception e){throw new IOException(e);}
+            }};}
+        };
+        PublicSource source=new PublicSource(c);
+        List<TweetItem> home=source.discover(0,Collections.<TweetItem>emptyList());
+        check(home.size()==2&&requests.get()==1&&sent.get(0).optString("query").contains(" OR "),"single broad Weir search, two real-shaped rows");
+        check(source.hasMoreHome(),"cursor available");
+        source.moreHome(null);check(requests.get()==2&&sent.get(1).optString("cursor").equals("cursor-fixture"),"cursor pagination");
+        check(!source.hasMoreHome(),"repeated cursor stops");
+        List<TweetItem> search=source.search("Minecraft");
+        check(search.size()==1&&MediaUrls.statusId(search.get(0)).equals(POST),"search by text, not author");
+        check(search.get(0).avatarUrl.startsWith("https://pbs.twimg.com/"),"allowed avatar");
+        check(source.timeline("TestUser","").items.size()==1&&sent.get(3).optString("query").equals("from:TestUser"),"profile timeline path");
+        check(c.storage().get(WeirSource.BUDGET).endsWith(":84"),"persistent request reservations");
+        TwitterRevival bridge=new TwitterRevival();bridge.onLoad(c);
+        bridge.waitMs=2000;
+        JSONArray nativeHome=new JSONArray(text(bridge.handle(new Req("GET","/1/statuses/home_timeline.json").param("count","2"))));
+        check(nativeHome.length()==2&&nativeHome.getJSONObject(0).getString("id_str").equals(POST),"Weir -> native home JSON");
+        JSONObject nativePost=new JSONObject(text(bridge.handle(new Req("GET","/1/statuses/show.json").param("id",POST))));
+        check(nativePost.getString("text").equals("Minecraft for everyone"),"Weir -> native cached status");
+        JSONObject nativeSearch=new JSONObject(text(bridge.handle(new Req("GET","/i/search.json").param("q","Minecraft"))));
+        check(nativeSearch.getJSONArray("statuses").length()==1,"Weir -> native search JSON");
+        bridge.onDisable();
+        statusCode.set(402);
+        try{source.search("error");throw new AssertionError("expected exhausted credits");}catch(PublicSource.Unavailable e){check(e.status==402,"402 preserved");}
+        int n=requests.get();
+        try{source.search("another");throw new AssertionError("expected cooldown");}catch(PublicSource.Unavailable e){check(e.status==429,"cooldown");}
+        check(requests.get()==n,"no repeated billable requests after 402");
+        c.storage().put(WeirSource.BUDGET,WeirSource.month()+":1800");
+        try{new PublicSource(c).search("limit");throw new AssertionError("expected local cap");}catch(PublicSource.Unavailable e){check(e.status==402,"local monthly cap");}
+        check(requests.get()==n,"no network on monthly cap even after reload");
+        System.out.println("PASS: new Weir provider: fixed HTTPS + owned key, one OR query, cursor, text search, timeline, persistent cap, 402 cooldown.");
+    }
     public static void main(String[] args)throws Exception{
         final Ctx c=new Ctx();TwitterRevival t=new TwitterRevival();t.onLoad(c);check(c.routes.size()>100,"missing routes");
         t.onEnable();check(c.notices==0,"no unsolicited web login");
@@ -179,6 +230,7 @@ public final class BridgeTest {
         check(TwitterRevival.allowed("https://127.0.0.1/admin",false).isEmpty(),"media allowlist");
         t.onDisable();restart.onDisable();
         delayedFeedTest();
+        weirTest();
         System.out.println("PASS: "+c.routes.size()+" routes, official web notification with opt-in/retry, legacy OAuth MIME/query/verification, local-only guest, home and max_id, text search, avatars, images, profile, timeline, status, MP4, replies, persisted media, rejected unsafe URLs.");
     }
 }
