@@ -27,17 +27,17 @@ final class PublicSource {
         synchronized(cooldown){Long until=cooldown.get(host);if(until!=null&&until>System.currentTimeMillis())throw new Unavailable(503);}
         UpstreamResponse r=null;
         try{
-            r=ctx.upstream().execute(UpstreamRequest.get(url).header("Accept",accept).header("User-Agent","TwitterRevival-PLE/0.1"));
+            r=ctx.upstream().execute(UpstreamRequest.get(url).header("Accept",accept).header("User-Agent","TwitterRevival-PLE/0.1.3"));
             int code=r.statusCode();
             if(code<200||code>=300){
-                if(code==401||code==403||code==429||code>=500){
-                    synchronized(cooldown){cooldown.put(host,System.currentTimeMillis()+(code==429?300000:60000));}
+                if(code==401||code==402||code==403||code==429||code>=500){
+                    synchronized(cooldown){cooldown.put(host,System.currentTimeMillis()+(code==402?3600000:code==429?300000:60000));}
                 }
                 throw new Unavailable(code);
             }
             return new String(readBounded(r.body(),1536*1024),"UTF-8");
         }catch(IOException e){
-            if(!(e instanceof Unavailable))synchronized(cooldown){cooldown.put(host,System.currentTimeMillis()+60000);}
+            if(!(e instanceof Unavailable)&&!Thread.currentThread().isInterrupted())synchronized(cooldown){cooldown.put(host,System.currentTimeMillis()+60000);}
             throw e;
         }finally{if(r!=null)r.close();}
     }
@@ -47,39 +47,55 @@ final class PublicSource {
         while((n=in.read(buf))!=-1){if(out.size()+n>limit)throw new IOException("Response too large");out.write(buf,0,n);}
         return out.toByteArray();
     }
-    List<TweetItem> search(String q)throws Exception{
+    interface Found { void accept(List<TweetItem> rows); }
+    static final ThreadFactory DAEMON=new ThreadFactory(){
+        public Thread newThread(Runnable r){Thread t=new Thread(r,"twitter-revival-feed");t.setDaemon(true);return t;}
+    };
+    List<TweetItem> search(String q)throws Exception{return search(q,null);}
+    List<TweetItem> search(String q,Found listener)throws Exception{
         ArrayList<TweetItem> out=new ArrayList<TweetItem>();boolean answered=false;Exception last=null;
         try{
-            String s=fetch(LINKA+"/feed/twitter/search?q="+enc(q)+"&limit=20","application/json");
+            // Match the public RetroBird endpoint, without an undocumented limit parameter.
+            String s=fetch(LINKA+"/feed/twitter/search?q="+enc(q),"application/json");
             Object root=new JSONTokener(s).nextValue();
             if(!(root instanceof JSONArray)&&!(root instanceof JSONObject))throw new IOException("Invalid feed");
             if(root instanceof JSONObject&&!((JSONObject)root).has("posts")&&!((JSONObject)root).has("data")&&!((JSONObject)root).has("items")&&!((JSONObject)root).has("unique_id"))throw new IOException("Invalid feed");
-            out.addAll(TweetSearch.filter(LinkaFeedParser.parse(s,LINKA),q));answered=true;
-        }catch(Exception e){last=e;}
-        if(out.size()<12&&ctx.settings().getBoolean("rssFallback"))try{
+            List<TweetItem> parsed=LinkaFeedParser.parse(s,LINKA);
+            List<TweetItem> matched=unique(TweetSearch.filter(parsed,q));
+            ctx.log().info("Linka: "+parsed.size()+" publicaciones; "+matched.size()+" coinciden.");
+            out.addAll(matched);answered=true;
+            if(listener!=null&&!matched.isEmpty())listener.accept(matched);
+        }catch(Exception e){last=e;ctx.log().warn("Linka: "+(e instanceof Unavailable?"HTTP "+((Unavailable)e).status:e.getClass().getSimpleName()));}
+        if(out.size()<12&&!Thread.currentThread().isInterrupted()&&ctx.settings().getBoolean("rssFallback"))try{
             String s=fetch(TweetSearch.rssUrl(RSS,q),"application/rss+xml, application/xml");
-            out.addAll(TweetSearch.filter(RssFeedParser.parse(s,RSS,""),q));answered=true;
-        }catch(Exception e){last=e;}
+            List<TweetItem> matched=unique(TweetSearch.filter(RssFeedParser.parse(s,RSS,""),q));
+            ctx.log().info("RSS: "+matched.size()+" publicaciones coinciden.");
+            out.addAll(matched);answered=true;
+            if(listener!=null&&!matched.isEmpty())listener.accept(matched);
+        }catch(Exception e){last=e;ctx.log().warn("RSS: "+(e instanceof Unavailable?"HTTP "+((Unavailable)e).status:e.getClass().getSimpleName()));}
         if(!answered)throw last==null?new IOException("Search unavailable"):last;
         return unique(out);
     }
-    List<TweetItem> discover(int round,List<TweetItem> history)throws Exception{
+    List<TweetItem> discover(int round,List<TweetItem> history)throws Exception{return discover(round,history,null);}
+    List<TweetItem> discover(int round,List<TweetItem> history,final Found listener)throws Exception{
         ArrayList<TweetItem> out=new ArrayList<TweetItem>();boolean answered=false;Exception last=null;
-        // Do not let a slow RSS/API server consume the engine's 30s handler deadline.
-        // At most three small requests in flight; keep any partial successful responses.
         List<String> topics=HomeDiscovery.queries(round,new ArrayList<String>(trends),history);
-        ExecutorService pool=Executors.newFixedThreadPool(Math.min(3,topics.size()));
+        ExecutorService pool=Executors.newFixedThreadPool(Math.min(3,topics.size()),DAEMON);
         CompletionService<List<TweetItem>> jobs=new ExecutorCompletionService<List<TweetItem>>(pool);
-        long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(18);
+        // Runs outside the request handler. A handler timeout never cancels these jobs.
+        // The real provider has taken 20–37 seconds; allow the background requests to finish.
+        long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(65);
         try{
-            for(final String q:topics)jobs.submit(new Callable<List<TweetItem>>(){public List<TweetItem> call()throws Exception{return search(q);}});
+            for(final String q:topics)jobs.submit(new Callable<List<TweetItem>>(){
+                public List<TweetItem> call()throws Exception{return search(q,listener);}
+            });
             for(int i=0;i<topics.size();i++){
                 long remaining=deadline-System.nanoTime();if(remaining<=0)break;
                 Future<List<TweetItem>> f=jobs.poll(remaining,TimeUnit.NANOSECONDS);if(f==null)break;
                 try{out.addAll(f.get());answered=true;}catch(ExecutionException e){Throwable cause=e.getCause();last=cause instanceof Exception?(Exception)cause:e;}
             }
         }finally{pool.shutdownNow();}
-        if(!answered)throw last==null?new IOException("Discovery unavailable"):last;
+        if(!answered&&out.isEmpty())throw last==null?new IOException("Discovery unavailable"):last;
         return HomeDiscovery.mix(unique(out),null);
     }
     synchronized List<String> trends(){

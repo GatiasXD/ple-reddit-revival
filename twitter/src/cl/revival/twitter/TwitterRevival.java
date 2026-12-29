@@ -4,6 +4,7 @@ import java.io.*;
 import java.net.*;
 import java.security.MessageDigest;
 import java.util.*;
+import java.util.concurrent.*;
 import net.ple.sdk.*;
 import org.json.*;
 
@@ -24,10 +25,22 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
     private final LinkedHashMap<String,List<TweetItem>> timeline=lru(24);
     private final LinkedHashMap<String,List<TweetItem>> replies=lru(24);
     private List<TweetItem> home=new ArrayList<TweetItem>();private int round=0;private long homeFetch=0;
+    private boolean stopped=false,homeLoading=false,homeFailed=false;
+    private int epoch=0;
+    private ExecutorService homeWorker,searchWorker;
+    private final Set<String> pendingSearch=new HashSet<String>();
+    private final LinkedHashMap<String,Long> searchFetched=lru(20);
+    private final Set<String> failedSearch=new HashSet<String>();
+    // Leave margin below PLE's handler deadline; a timeout here never interrupts a download.
+    private static final long WAIT_MS=22000L;
+    // Shorter per-request waits for tests can be set without changing the public settings.
+    long waitMs=WAIT_MS;
     static <K,V> LinkedHashMap<K,V> lru(final int max){return new LinkedHashMap<K,V>(16,0.75f,true){protected boolean removeEldestEntry(Map.Entry<K,V> e){return size()>max;}};}
     @Override public void onLoad(TweakContext c)throws Exception{
         super.onLoad(c);ctx=c;source=new PublicSource(c);round=(int)(System.currentTimeMillis()/60000L);
         loadMap("names",names);loadMap("media",media);loadMap("avatars",avatars);
+        home=FeedCache.decode(ctx.storage().get(FeedCache.KEY),System.currentTimeMillis());remember(home);
+        if(!home.isEmpty())ctx.log().info("Inicio: "+home.size()+" publicaciones recuperadas de la caché.");
         for(String host:HOSTS){
             // Exact routes for documented old-client resources plus bounded segment fallbacks.
             String[] exact={"/oauth/access_token","/1/account/verify_credentials.json","/1/account/settings.json",
@@ -49,9 +62,10 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
                 if(!path.startsWith("/ple-twitter/"))c.router().post(host,path,this);
             }
         }
-        ctx.log().info("Twitter Revival 0.1.2 · lector público local · sin cuenta X");
+        ctx.log().info("Twitter Revival 0.1.3 · lector público local · sin cuenta X");
     }
     @Override public void onEnable(){
+        synchronized(this){stopped=false;try{if(ctx.settings().getBoolean("preloadHome"))startHomeLocked();}catch(RuntimeException ignored){}}
         ctx.log().info("Invitado local: usuario pleguest; contraseña pleguest. Nunca usar credenciales de Twitter en el APK antiguo.");
         // The PLE 1 manager reloads enabled tweaks after Save. A deliberate on/off setting is the
         // supported way to request one notification; never intercept X browser credentials or cookies.
@@ -146,28 +160,113 @@ public final class TwitterRevival extends AbstractTweak implements Handler {
     private JSONArray array(List<TweetItem> rows,LegacyJson.Names n,long reply)throws Exception{
         JSONArray a=new JSONArray();for(TweetItem t:rows){try{a.put(LegacyJson.tweet(t,n,reply));}catch(JSONException ignored){}}return a;
     }
-    private synchronized List<TweetItem> home(Request r)throws Exception{
-        boolean more=query(r,"max_id").length()>0;boolean refresh=System.currentTimeMillis()-homeFetch>45000;
-        List<TweetItem> p=page(home,r);
-        if(home.isEmpty()||(!more&&refresh)||(more&&p.size()<count(r))){
+    private synchronized void stopWorkers(){
+        stopped=true;epoch++;homeLoading=false;pendingSearch.clear();notifyAll();
+        if(homeWorker!=null){homeWorker.shutdownNow();homeWorker=null;}
+        if(searchWorker!=null){searchWorker.shutdownNow();searchWorker=null;}
+    }
+    @Override public void onDisable(){stopWorkers();}
+    @Override public void onUnload(){stopWorkers();}
+    private synchronized void mergeHome(int generation,List<TweetItem> rows){
+        if(stopped||epoch!=generation||rows.isEmpty())return;
+        ArrayList<TweetItem> all=new ArrayList<TweetItem>(rows);all.addAll(home);
+        List<TweetItem> sorted=PublicSource.unique(all);
+        if(sorted.size()>240)sorted=new ArrayList<TweetItem>(sorted.subList(0,240));
+        home=sorted;remember(rows);
+        try{ctx.storage().put(FeedCache.KEY,FeedCache.encode(home,System.currentTimeMillis()));}catch(Exception ignored){}
+        ctx.log().info("Inicio: "+home.size()+" publicaciones disponibles; descarga en progreso.");
+        notifyAll();
+    }
+    private synchronized void finishHome(int generation,boolean failed){
+        if(stopped||epoch!=generation)return;
+        homeLoading=false;homeFailed=failed;homeFetch=System.currentTimeMillis();notifyAll();
+        ctx.log().info("Inicio: descarga terminada; "+home.size()+" publicaciones disponibles"+(failed?" (fuente vacía o inaccesible).":"."));
+    }
+    private void startHomeLocked(){
+        if(stopped||homeLoading)return;
+        long interval=homeFailed?15000:45000;
+        if(homeFetch!=0&&System.currentTimeMillis()-homeFetch<interval)return;
+        if(homeWorker==null||homeWorker.isShutdown())homeWorker=Executors.newSingleThreadExecutor(PublicSource.DAEMON);
+        final int generation=epoch,cycle=round++;
+        final List<TweetItem> prior=new ArrayList<TweetItem>(home);
+        homeLoading=true;
+        ctx.log().info("Inicio: descargando en segundo plano; las peticiones lentas no se cancelan al salir de la pantalla.");
+        homeWorker.execute(new Runnable(){public void run(){
+            boolean ok=false;
             try{
-                List<TweetItem> fresh=source.discover(round++,home);ArrayList<TweetItem> merged=new ArrayList<TweetItem>(fresh);merged.addAll(home);
-                List<TweetItem> sorted=PublicSource.unique(merged);
-                if(sorted.size()>240)sorted=new ArrayList<TweetItem>(sorted.subList(0,240));
-                home=sorted;homeFetch=System.currentTimeMillis();remember(fresh);
-            }catch(Exception e){if(home.isEmpty())throw e;ctx.log().warn("Inicio: usando resultados públicos ya cargados");}
+                List<TweetItem> fresh=source.discover(cycle,prior,new PublicSource.Found(){
+                    public void accept(List<TweetItem> rows){mergeHome(generation,rows);}
+                });
+                if(!fresh.isEmpty()){mergeHome(generation,fresh);ok=true;}
+            }catch(Exception e){if(!Thread.currentThread().isInterrupted())ctx.log().warn("Inicio: "+e.getClass().getSimpleName());}
+            finally{finishHome(generation,!ok);}
+        }});
+    }
+    private synchronized List<TweetItem> home(Request r)throws Exception{
+        List<TweetItem> p=page(home,r);boolean hadRows=!home.isEmpty();
+        if(!stopped&&(home.isEmpty()||System.currentTimeMillis()-homeFetch>45000||p.size()<count(r)))startHomeLocked();
+        // An existing page is returned immediately. A first page waits only until the handler budget,
+        // leaving the worker running; an eventual partial or final page is available on refresh.
+        if(!hadRows){
+            long deadline=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(waitMs);
+            while(!stopped&&homeLoading&&p.size()<Math.min(8,count(r))){
+                long remaining=deadline-System.nanoTime();if(remaining<=0)break;
+                wait(Math.max(1,TimeUnit.NANOSECONDS.toMillis(remaining)));p=page(home,r);
+            }
+        }
+        if(home.isEmpty()){
+            ctx.log().warn(homeLoading?"Inicio: todavía descargando; espera y vuelve a actualizar.":"Inicio: no hay publicaciones recibidas de los proveedores.");
+            throw new IOException("Public feed pending or unavailable");
         }
         return page(home,r);
     }
+    private synchronized void mergeSearch(int generation,String q,List<TweetItem> found){
+        if(stopped||epoch!=generation||found.isEmpty())return;
+        ArrayList<TweetItem> rows=new ArrayList<TweetItem>(found);
+        List<TweetItem> old=queries.get(q);if(old!=null)rows.addAll(old);
+        rows.addAll(TweetSearch.filter(cachedPosts(),q));
+        List<TweetItem> sorted=PublicSource.unique(rows);
+        if(sorted.size()>120)sorted=new ArrayList<TweetItem>(sorted.subList(0,120));
+        queries.put(q,sorted);remember(sorted);notifyAll();
+    }
+    private void startSearchLocked(final String q){
+        if(stopped||pendingSearch.contains(q)||pendingSearch.size()>=4)return;
+        Long fetched=searchFetched.get(q);
+        if(fetched!=null&&System.currentTimeMillis()-fetched<25000)return;
+        if(searchWorker==null||searchWorker.isShutdown())searchWorker=Executors.newFixedThreadPool(2,PublicSource.DAEMON);
+        final int generation=epoch;
+        pendingSearch.add(q);
+        searchWorker.execute(new Runnable(){public void run(){
+            boolean successful=false;
+            try{
+                List<TweetItem> rows=source.search(q,new PublicSource.Found(){
+                    public void accept(List<TweetItem> rows){mergeSearch(generation,q,rows);}
+                });
+                mergeSearch(generation,q,rows);successful=true;
+            }catch(Exception e){if(!Thread.currentThread().isInterrupted())ctx.log().warn("Búsqueda: "+e.getClass().getSimpleName());}
+            finally{synchronized(TwitterRevival.this){
+                if(!stopped&&generation==epoch){
+                    pendingSearch.remove(q);searchFetched.put(q,System.currentTimeMillis());
+                    if(successful)failedSearch.remove(q);else{if(failedSearch.size()>=20)failedSearch.clear();failedSearch.add(q);}
+                    TwitterRevival.this.notifyAll();
+                }
+            }}
+        }});
+    }
     private synchronized List<TweetItem> search(Request r)throws Exception{
         String q=query(r,"q").trim();if(q.length()==0||q.length()>160)return Collections.emptyList();
-        List<TweetItem> old=queries.get(q);if(old==null)old=Collections.emptyList();
-        if(old.isEmpty()||query(r,"max_id").length()==0){
-            try {
-                ArrayList<TweetItem> fresh=new ArrayList<TweetItem>(source.search(q));fresh.addAll(old);fresh.addAll(TweetSearch.filter(cachedPosts(),q));
-                old=PublicSource.unique(fresh);queries.put(q,old);remember(old);
-            }catch(Exception e){ArrayList<TweetItem> cached=new ArrayList<TweetItem>(old);cached.addAll(TweetSearch.filter(cachedPosts(),q));old=PublicSource.unique(cached);if(old.isEmpty())throw e;}
+        List<TweetItem> old=queries.get(q);
+        if(old==null)old=PublicSource.unique(TweetSearch.filter(cachedPosts(),q));
+        if(!stopped&&(old.isEmpty()||query(r,"max_id").isEmpty()))startSearchLocked(q);
+        if(old.isEmpty()){
+            long deadline=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(waitMs);
+            while(!stopped&&pendingSearch.contains(q)&&old.isEmpty()){
+                long remaining=deadline-System.nanoTime();if(remaining<=0)break;
+                wait(Math.max(1,TimeUnit.NANOSECONDS.toMillis(remaining)));
+                List<TweetItem> found=queries.get(q);if(found!=null)old=found;
+            }
         }
+        if(old.isEmpty()&&(pendingSearch.contains(q)||failedSearch.contains(q)))throw new IOException("Public search pending or unavailable");
         return page(old,r);
     }
     private synchronized PublicSocial.Profile profile(String h)throws Exception{

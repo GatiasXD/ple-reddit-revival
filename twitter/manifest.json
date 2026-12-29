@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "id": "cl.revival.twitter",
   "name": "Twitter Revival",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "author": {
     "name": "TheLegacy31_07"
   },
-  "description": "Puente de lectura pública para Twitter 3.2.1 basado en RetroBird R17. Inicio por temas, búsqueda por texto, perfiles, publicaciones y respuestas; imágenes mediante TLS de PLE. Invitado local sin cuenta X, con respuesta de autenticación compatible con el cliente 3.2.1. Acceso opcional al inicio de sesión oficial de X en el navegador; no vincula una cuenta al lector. Compatible en pruebas con el APK preloading suministrado.",
+  "description": "Lector público para Twitter 3.2.1. Corrige el abandono prematuro de las descargas lentas: precarga en segundo plano, conserva resultados públicos y permite reintentar Inicio y búsqueda. No vincula cuentas X; acceso invitado local.",
   "sdkVersion": 1,
   "android": {
     "minSdk": 19
@@ -76,6 +76,13 @@
       "label": "Búsqueda RSS pública de respaldo",
       "default": true,
       "description": "Usa la búsqueda global de Nitter cuando el proveedor principal devuelve pocos resultados."
+    },
+    {
+      "key": "preloadHome",
+      "type": "bool",
+      "label": "Precargar Inicio",
+      "default": true,
+      "description": "Cuando PLE activa el tweak, descarga publicaciones públicas en segundo plano. Si la red tarda más que Twitter, desliza para actualizar tras esperar. Guarda hasta siete días de publicaciones públicas ya recibidas."
     }
   ]
 }

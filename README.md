@@ -7,12 +7,13 @@ https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main
 
 ## Twitter Revival para PLE
 
-**Twitter Revival 0.1.2** corrige el formato de autenticación del invitado en Twitter 3.2.1. Es un tweak independiente de lectura pública basado en RetroBird R17. Aparece junto a Reddit Revival en el catálogo principal y junto a Reddit Revival Nightly en el catálogo nightly: **no es necesario añadir otro repositorio**.
+**Twitter Revival 0.1.3** corrige la cancelación de descargas lentas de Inicio y búsqueda. Los resultados públicos que llegan tarde se conservan y el Inicio se precarga en segundo plano; no se inventan publicaciones cuando el servidor devuelve una lista vacía.
 
-- Importa una vez [TwitterRevival.pub](twitter/TwitterRevival.pub) en **Settings → Trusted signing keys** si todavía no confías en ella; huella `a322e95aebe476d3`. Esta clave firma ahora ambos catálogos y el paquete de Twitter.
-- Actualiza desde **PLE → Browse → Refresh**, e instala Twitter Revival 0.1.2. Los paquetes de Reddit conservan sus firmas originales: estable `52d64ebb2d5b4821` ([RedditRevival.pub](RedditRevival.pub)) y nightly `07a7aad64c5dc6d1` ([RedditRevivalNightly.pub](nightly/RedditRevivalNightly.pub)). No elimines esas claves.
-- En Twitter 3.2.1, entra como invitado con usuario y contraseña `pleguest`. El acceso web oficial en los ajustes del tweak abre el navegador, pero no vincula la cuenta de X al cliente antiguo.
-- [Instrucciones y descargas](twitter/README.md) · [Paquete 0.1.2](twitter/packages/cl.revival.twitter-0.1.2.ple).
+- Importa una vez la nueva [TwitterRevival.pub](twitter/TwitterRevival.pub) en **Settings → Trusted signing keys** · huella `36b561b0cbd8d50d`. Esta clave firma ambos catálogos y la nueva edición de Twitter. Conserva [la clave anterior de Twitter](twitter/keys/TwitterRevival_0.1.0.pub) para los paquetes previos y las claves de Reddit.
+- Actualiza desde **PLE → Browse → Refresh**, e instala Twitter Revival 0.1.3. No necesitas añadir otro repositorio. Las firmas y versiones de los paquetes de Reddit no cambian.
+- Deja activada **Precargar Inicio**. Si la primera carga tarda, espera hasta un minuto y desliza para actualizar. El lector no puede insertar nuevas publicaciones en una pantalla que la app original ya dibujó. Requiere una red disponible y un proveedor que entregue posts.
+- En Twitter 3.2.1, entra como invitado con usuario y contraseña `pleguest`. El acceso web oficial abre el navegador y no vincula la cuenta de X al cliente antiguo.
+- [Instrucciones y descargas](twitter/README.md) · [Paquete 0.1.3](twitter/packages/cl.revival.twitter-0.1.3.ple).
 
 El enlace anterior dedicado a Twitter sigue disponible por compatibilidad, pero no se necesita.
 
@@ -30,7 +31,7 @@ https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main/web
 
 **0.1.13-nightly.6** añade la carga automática de la portada, la vista en vivo, iconos, fotos y videos. Si ya tienes la nightly, actualízala en **PLE → Browse** y vuelve a abrir Reddit. Deja **Usar Redlisten** y **Prueba sin conexión** desactivados. El lector funciona sin clave.
 
-Para la primera instalación, desactiva el tweak estable e importa [TwitterRevival.pub](twitter/TwitterRevival.pub) (catálogo, huella `a322e95aebe476d3`) y [RedditRevivalNightly.pub](nightly/RedditRevivalNightly.pub) (paquete nightly, huella `07a7aad64c5dc6d1`) en **Settings → Trusted signing keys**. En **Browse → Add repository** pega la dirección del canal.
+Para la primera instalación, desactiva el tweak estable e importa [TwitterRevival.pub](twitter/TwitterRevival.pub) (catálogo, huella `36b561b0cbd8d50d`) y [RedditRevivalNightly.pub](nightly/RedditRevivalNightly.pub) (paquete nightly, huella `07a7aad64c5dc6d1`) en **Settings → Trusted signing keys**. En **Browse → Add repository** pega la dirección del canal.
 
 ```
 https://raw.githubusercontent.com/GatiasXD/ple-reddit-revival/main/nightly

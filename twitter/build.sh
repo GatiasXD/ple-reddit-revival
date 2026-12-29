@@ -12,4 +12,4 @@ find src -name '*.java' > build/sources.txt
 "$JAVA_HOME/bin/javac" -source 7 -target 7 -cp "$ANDROID_JAR:$PLE_SDK_JAR" -d build/classes @build/sources.txt
 "$JAVA_HOME/bin/jar" cf build/tweak.jar -C build/classes .
 "$D8" --min-api 19 --lib "$ANDROID_JAR" --classpath "$PLE_SDK_JAR" --output build/dex build/tweak.jar
-python3 tools/package.py --key "${PLE_SIGNING_KEY:?Set private key file}" --output "${PLE_OUTPUT:-build/TwitterRevival_0.1.2.ple}"
+python3 tools/package.py --key "${PLE_SIGNING_KEY:?Set private key file}" --output "${PLE_OUTPUT:-build/TwitterRevival_0.1.3.ple}"

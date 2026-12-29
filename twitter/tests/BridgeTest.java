@@ -36,7 +36,7 @@ public final class BridgeTest {
         public String bodyAsString()throws IOException{return new String(bytes,"UTF-8");}public JsonReader json(){throw new UnsupportedOperationException();}public void close(){}
     }
     static class Ctx implements TweakContext {
-        final Map<String,String> storageMap=new HashMap<String,String>();final Set<String> routes=new HashSet<String>();
+        final Map<String,String> storageMap=Collections.synchronizedMap(new HashMap<String,String>());final Set<String> routes=new HashSet<String>();
         boolean requestWebLogin=false,allowNotification=true; int notices=0,attempts=0; String noticeUrl="";
         public Router router(){return new Router(){
             public void get(String h,String p,Handler a){route("GET",h,p,a);}public void post(String h,String p,Handler a){route("POST",h,p,a);}
@@ -72,6 +72,67 @@ public final class BridgeTest {
     }
     static String text(Response r)throws Exception{
         if(r.body()==null)return "";try{return new String(PublicSource.readBounded(r.body(),2000000),"UTF-8");}finally{r.body().close();}
+    }
+    static void delayedFeedTest()throws Exception{
+        final java.util.concurrent.atomic.AtomicInteger slowCalls=new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger interrupted=new java.util.concurrent.atomic.AtomicInteger();
+        final Ctx slow=new Ctx(){
+            @Override public UpstreamClient upstream(){final UpstreamClient base=super.upstream();return new UpstreamClient(){
+                public UpstreamResponse execute(UpstreamRequest r)throws IOException{
+                    if(r.url().contains("/feed/twitter/search")){
+                        slowCalls.incrementAndGet();
+                        try{Thread.sleep(260);}catch(InterruptedException e){interrupted.incrementAndGet();throw new IOException("interrupted");}
+                    }
+                    return base.execute(r);
+                }
+            };}
+        };
+        TwitterRevival delayed=new TwitterRevival();delayed.waitMs=35;delayed.onLoad(slow);delayed.onEnable();
+        Req homeReq=new Req("GET","/1/statuses/home_timeline.json");
+        Response first=delayed.handle(homeReq);
+        check(first.statusCode()==503,"initial handler budget expired while slow fetch continues");
+        int started=slowCalls.get();
+        check(delayed.handle(homeReq).statusCode()==503,"second request while same download is pending");
+        check(slowCalls.get()<=Math.max(3,started),"waiter did not start duplicate workers");
+        long end=System.currentTimeMillis()+5000;
+        while(slow.storage().get(FeedCache.KEY)==null&&System.currentTimeMillis()<end)Thread.sleep(20);
+        check(slow.storage().get(FeedCache.KEY)!=null,"late response persisted");
+        JSONArray loaded=new JSONArray(text(delayed.handle(homeReq)));
+        check(loaded.length()>0&&interrupted.get()==0,"late posts available on refresh without cancelled fetch");
+        check(FeedCache.decode(slow.storage().get(FeedCache.KEY),System.currentTimeMillis()+FeedCache.TTL+100000).isEmpty(),"cache expires");
+
+        // Search is decoupled from the handler too.
+        Req search=new Req("GET","/i/search.json").param("q","slowtopic");
+        check(delayed.handle(search).statusCode()==503,"slow search initially pending");
+        end=System.currentTimeMillis()+5000;Response res=null;
+        while(System.currentTimeMillis()<end){
+            res=delayed.handle(search);
+            if(res.statusCode()==200)break;
+            Thread.sleep(20);
+        }
+        check(res!=null&&res.statusCode()==200&&new JSONObject(text(res)).getJSONArray("statuses").length()>0,"slow search completes later");
+        // After recreating the tweak, the private cache immediately serves genuine fetched rows.
+        delayed.onDisable();
+        TwitterRevival restarted=new TwitterRevival();restarted.onLoad(new Ctx(){
+            @Override public KeyValueStore storage(){return slow.storage();}
+            @Override public UpstreamClient upstream(){return new UpstreamClient(){public UpstreamResponse execute(UpstreamRequest r)throws IOException{throw new IOException("offline");}};}
+        });
+        check(new JSONArray(text(restarted.handle(homeReq))).length()>0,"home after reload/offline");
+        restarted.onDisable();
+
+        final java.util.concurrent.atomic.AtomicInteger rssAttempts=new java.util.concurrent.atomic.AtomicInteger();
+        Ctx empty=new Ctx(){
+            @Override public Settings settings(){return new Settings(){public String getString(String k){return "";}public boolean getBoolean(String k){return "rssFallback".equals(k);}public long getLong(String k){return 0;}public boolean isSet(String k){return true;}};}
+            @Override public UpstreamClient upstream(){return new UpstreamClient(){public UpstreamResponse execute(UpstreamRequest r)throws IOException{
+                try{if(r.url().contains("nitter.gq")){rssAttempts.incrementAndGet();return new Up("", "text/plain",402);}
+                    return new Up("[]","application/json",200);
+                }catch(Exception e){throw new IOException(e);}
+            }};}
+        };
+        PublicSource source=new PublicSource(empty);
+        check(source.search("one").isEmpty()&&source.search("two").isEmpty(),"empty provider never fabricates rows");
+        check(rssAttempts.get()==1,"HTTP 402 suppressed for next request");
+        System.out.println("PASS: handler timeout retains background fetch, no duplicate workers, persistent genuine feed, cache expiry, slow search and HTTP 402 cooldown.");
     }
     public static void main(String[] args)throws Exception{
         final Ctx c=new Ctx();TwitterRevival t=new TwitterRevival();t.onLoad(c);check(c.routes.size()>100,"missing routes");
@@ -116,6 +177,8 @@ public final class BridgeTest {
         JSONArray related=new JSONArray(text(t.handle(new Req("GET","/1/related_results/show/"+POST+".json"))));check(related.getJSONObject(0).getJSONArray("results").getJSONObject(0).getJSONObject("value").getString("id_str").equals(REPLY),"legacy replies wrapper");
         TwitterRevival restart=new TwitterRevival();restart.onLoad(new Ctx(){@Override public KeyValueStore storage(){return c.storage();}});check(restart.handle(new Req("GET",picture)).statusCode()==200,"persistent image mapping");
         check(TwitterRevival.allowed("https://127.0.0.1/admin",false).isEmpty(),"media allowlist");
+        t.onDisable();restart.onDisable();
+        delayedFeedTest();
         System.out.println("PASS: "+c.routes.size()+" routes, official web notification with opt-in/retry, legacy OAuth MIME/query/verification, local-only guest, home and max_id, text search, avatars, images, profile, timeline, status, MP4, replies, persisted media, rejected unsafe URLs.");
     }
 }
